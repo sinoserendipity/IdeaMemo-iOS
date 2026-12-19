@@ -1,0 +1,119 @@
+# IdeaMemo for iOS（非官方 SwiftUI 移植版）
+
+把 Android 开源笔记应用 [IdeaMemo](https://github.com/sinoserendipity/IdeaMemo)（Kotlin + Jetpack Compose）的核心功能，用 **SwiftUI + Observation** 原生重写为 iOS 17+ 应用。
+
+> 为什么是重写而不是「打包」：原项目是纯 Android 工程（AGP + Room KSP + Hilt + Compose Android），没有任何 iOS target，APK 无法转换成 IPA。本工程按原项目的数据模型与业务规则逐模块移植，**零第三方依赖**（Markdown 渲染用系统 `AttributedString`，图片用 `PhotosUI`，持久化用 JSON 文件），因此在没有 Mac 的环境下也能靠 GitHub Actions 云端编译出 IPA。
+
+## 已移植功能
+
+| 模块 | 状态 | 说明 |
+|---|---|---|
+| 笔记 CRUD | ✅ | 卡片列表、置顶、标题（可选）、Markdown 正文、图片附件 |
+| #标签系统 | ✅ | 正则与原版一致；多级标签 `#A/B/C` 自动展开为 `#A`、`#A/B`、`#A/B/C`；标签置顶 / 重命名 / 删除 |
+| Markdown 渲染 | ✅ | 标题、段落、无序/有序列表、引用、代码块、分割线、行内样式（粗体/斜体/删除线/链接/行内代码） |
+| 搜索 | ✅ | 标题 + 正文 + 标签全文检索，搜索历史（最近 12 条，本地持久化） |
+| 回收站 | ✅ | 批量移入、恢复、彻底删除、一键清空（同时清理图片文件） |
+| 评论 | ✅ | 详情页发表 / 长按删除评论 |
+| 随机漫步 | ✅ | 首页右上角骰子按钮随机打开一条旧笔记 |
+| 主题 / 字号 | ✅ | 跟随系统 / 浅色 / 深色；85% / 100% / 115% / 130% |
+| 统计 | ✅ | 笔记数、记录天数、总字数、图片数、标签数、评论数、置顶数、回收站 |
+| 导入导出 | ✅ | JSON 备份导出/导入；Markdown 导出（与原版格式完全一致，可互相导入）；导入 Markdown / TXT 自动按时间分段 |
+
+### 暂未移植（见路线图）
+
+- WebDAV 同步（原版用 sardine-android）
+- 语音笔记（录音/播放）、相册瀑布流、日历热力图
+- 分享为图片、系统分享接收（Share Extension）、局域网查看（原版内嵌 Ktor 服务端）
+- 悬浮速记球（iOS 系统限制，无同类能力，可用 Widget / 快捷指令替代）
+- 生物识别锁、AI 摘要（DeepSeek）
+- JSON 备份暂不包含图片二进制，仅含笔记、评论、标签与附件文件名
+
+## 目录结构
+
+```
+IdeaMemo-iOS/
+├─ project.yml                     # XcodeGen 工程描述（.xcodeproj 由它生成，不入库）
+├─ .github/workflows/build-unsigned-ipa.yml
+└─ IdeaMemo/
+   ├─ IdeaMemoApp.swift            # @main 入口，注入 NoteStore / AppSettings
+   ├─ Models/
+   │  ├─ Models.swift              # Note / NoteComment / Attachment / TagSummary / BackupFile
+   │  └─ TagParser.swift           # 标签解析、重命名、删除（对齐 Android TopicUtils）
+   ├─ Store/
+   │  ├─ NoteStore.swift           # 唯一数据源：JSON 持久化、CRUD、备份、导入导出
+   │  └─ AppSettings.swift         # 主题 / 字号 / 搜索历史（UserDefaults）
+   ├─ Utilities/
+   │  ├─ DateText.swift            # 时间格式化（含原版 Markdown 头的 yyyy/MM/dd HH:mm）
+   │  ├─ MarkdownParser.swift      # 块级 Markdown 解析
+   │  └─ ImportParser.swift        # Markdown / TXT 导入规则（对齐 Android BackUp）
+   ├─ Theme/Theme.swift            # 语义色板（自动适配深浅色）
+   ├─ Views/
+   │  ├─ RootView.swift            # TabView：笔记 / 标签 / 设置
+   │  ├─ Home/                     # HomeView（搜索、标签筛选、多选）、NoteCardView
+   │  ├─ Editor/NoteEditorView.swift
+   │  ├─ Detail/                   # NoteDetailView、MarkdownView
+   │  ├─ Tags/                     # TagsView、TagNotesView
+   │  ├─ Settings/                 # SettingsView、TrashView、StatsView
+   │  └─ Components/Components.swift
+   └─ Assets.xcassets/             # AccentColor、AppIcon 占位
+```
+
+数据目录（App 沙盒内）：
+
+```
+Application Support/IdeaMemo/
+├─ store.json          # 全部笔记、评论、置顶标签
+└─ attachments/        # 图片附件
+```
+
+## 构建：Windows 写代码 → 云端出 IPA → 本地自签
+
+### 1. 推到 GitHub 触发云编译
+
+1. 把 `IdeaMemo-iOS` 目录作为一个仓库推到 GitHub（`.github/workflows` 必须在仓库根目录）。
+2. 仓库页 **Actions → Build unsigned IPA → Run workflow**（推送到 `master`/`main` 且改动 `IdeaMemo/**`、`project.yml` 时也会自动触发）。
+3. 流程：`brew install xcodegen` → `xcodegen generate` → `xcodebuild`（`CODE_SIGNING_ALLOWED=NO`，Release / iphoneos）→ 打包 `Payload/IdeaMemo.app` 为 `IdeaMemo-unsigned.ipa` → 上传 artifact。
+4. 在 Actions 运行记录底部下载 **IdeaMemo-unsigned-ipa** 工件，解压得到未签名 IPA。
+
+> 默认 runner 是 `macos-15`（Xcode 16.x）。若该镜像下线，把 workflow 里 `runs-on` 改成 `macos-latest` 即可。
+
+### 2. 自签安装（Windows 即可）
+
+- **Sideloadly**：拖入 `IdeaMemo-unsigned.ipa`，填 Apple ID，按提示签名并安装到连接的 iPhone（需在 iPhone 上信任开发者证书）。
+- **AltStore / SideStore**：把 IPA 放进其指定目录后从设备端安装。
+- 免费 Apple ID 签名有效期 7 天，到期用同一份 IPA 重签即可；付费开发者账号 1 年。
+- Bundle ID 默认是 `com.ldlywt.note`，如果与已有 App 冲突，在 Sideloadly 里改一个唯一 ID 或在 `project.yml` 改 `PRODUCT_BUNDLE_IDENTIFIER`。
+- 首次打开若提示「未受信任的开发者」，到 **设置 → 通用 → VPN 与设备管理** 信任证书。
+
+### 3. 本地编译（可选，需要 macOS + Xcode 15+）
+
+```bash
+brew install xcodegen
+cd IdeaMemo-iOS
+xcodegen generate
+open IdeaMemo.xcodeproj        # 选真机/模拟器运行
+```
+
+## 从 Android 版迁移数据
+
+1. Android IdeaMemo：**设置 → 导出 Markdown**（得到 `.md` 文件，格式为 `### yyyy/MM/dd HH:mm` + 可选 `<!-- title: ... -->`）。
+2. iOS IdeaMemo：**设置 → 导入（备份 / Markdown / TXT）**，选择该文件。多篇笔记会按时间头自动分段，标签从正文 `#xxx` 重新解析，标题写入 `title` 字段。
+3. TXT 导出同理（首行时间 + `Title:` 行）。JSON 备份仅用于 iOS 端之间的完整备份/恢复。
+
+## 与原版的差异与注意点
+
+- 数据模型字段一一对应：`id`、`title`、`content`、`tags`、`createTime`/`updateTime`（epoch 毫秒）、`isPinned`、`isDeleted`、`attachments`、`comments`；标签保留 `#` 前缀。
+- 原版用 Room 存 SQLite；iOS 版用 JSON 文件 + 内存缓存（笔记量级下性能足够），后续可平滑替换为 SwiftData。
+- 原版 `isCollected` 字段在本工程中命名为 `isPinned`（笔记置顶 / 标签置顶）。
+- 原版悬浮球、动态取色、系统级权限（WorkManager、悬浮窗）在 iOS 上不存在，未做对应实现。
+- 原仓库为 **GPL v3**，本移植版属于衍生作品，分发时请同样遵循 GPL v3。
+
+## 路线图
+
+1. WebDAV 同步（对齐原版备份/恢复）
+2. 语音笔记（AVFoundation 录音与播放）
+3. 相册瀑布流 + 日历热力图
+4. 分享为图片（ImageRenderer）+ Share Extension 接收系统分享
+5. 生物识别锁（LocalAuthentication）
+6. SwiftData 替换 JSON 存储、ZIP 完整备份（含附件二进制）
+7. AI 摘要（DeepSeek API）

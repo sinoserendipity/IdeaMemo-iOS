@@ -1,0 +1,119 @@
+import SwiftUI
+
+/// A card in the home / tag lists. Purely presentational; taps are handled by the parent.
+struct NoteCardView: View {
+    let note: Note
+    var isSelecting: Bool = false
+    var isSelected: Bool = false
+
+    private var imageAttachments: [Attachment] {
+        note.attachments.filter { $0.type == .image }
+    }
+
+    private var hasTitle: Bool {
+        !(note.title ?? "").isEmpty
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                if isSelecting {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.title3)
+                        .foregroundStyle(isSelected ? Theme.accent : Color.secondary)
+                        .padding(.top, 1)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    if let title = note.title, !title.isEmpty {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            if note.isPinned {
+                                Image(systemName: "pin.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.accent)
+                            }
+                            Text(title)
+                                .font(.headline)
+                                .lineLimit(2)
+                        }
+                    }
+                    if !note.content.isEmpty {
+                        MarkdownPreviewText(text: note.content, lineLimit: 5)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+
+            if !imageAttachments.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(imageAttachments.prefix(3)) { attachment in
+                        AttachmentImageView(attachment: attachment, height: 86)
+                            .frame(width: 86)
+                    }
+                    if imageAttachments.count > 3 {
+                        Text("+\(imageAttachments.count - 3)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            if !note.tags.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(note.tags.prefix(3), id: \.self) { tag in
+                        TagChip(text: TagParser.display(tag))
+                    }
+                    if note.tags.count > 3 {
+                        Text("+\(note.tags.count - 3)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            HStack(spacing: 12) {
+                Text(DateText.relative(note.createTime))
+                if !note.comments.isEmpty {
+                    Label("\(note.comments.count)", systemImage: "bubble.right")
+                }
+                if note.isPinned && !hasTitle {
+                    Image(systemName: "pin.fill")
+                        .foregroundStyle(Theme.accent)
+                }
+                Spacer(minLength: 0)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(isSelected ? Theme.accent : Color.clear, lineWidth: 1.5)
+        )
+    }
+}
+
+/// Compact inline-markdown preview used inside cards.
+struct MarkdownPreviewText: View {
+    let text: String
+    var lineLimit: Int = 4
+
+    var body: some View {
+        Text(MarkdownParser.inline(previewText))
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .lineLimit(lineLimit)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var previewText: String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.count > 600 {
+            return String(trimmed.prefix(600))
+        }
+        return trimmed
+    }
+}
