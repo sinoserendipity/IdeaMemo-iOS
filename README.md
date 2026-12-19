@@ -18,10 +18,11 @@
 | 主题 / 字号 | ✅ | 跟随系统 / 浅色 / 深色；85% / 100% / 115% / 130% |
 | 统计 | ✅ | 笔记数、记录天数、总字数、图片数、标签数、评论数、置顶数、回收站 |
 | 导入导出 | ✅ | JSON 备份导出/导入；Markdown 导出（与原版格式完全一致，可互相导入）；导入 Markdown / TXT 自动按时间分段 |
+| WebDAV 同步 | ✅ | 测试连接 / 备份到 WebDAV / 从远端备份列表恢复 / 删除远端备份；默认坚果云地址，远程目录默认 `IdeaMemo` |
+| 应用图标 | ✅ | 1024×1024 不透明 PNG（`tools/make_icon.py` 可重新生成） |
 
 ### 暂未移植（见路线图）
 
-- WebDAV 同步（原版用 sardine-android）
 - 语音笔记（录音/播放）、相册瀑布流、日历热力图
 - 分享为图片、系统分享接收（Share Extension）、局域网查看（原版内嵌 Ktor 服务端）
 - 悬浮速记球（iOS 系统限制，无同类能力，可用 Widget / 快捷指令替代）
@@ -47,16 +48,26 @@ IdeaMemo-iOS/
    │  ├─ MarkdownParser.swift      # 块级 Markdown 解析
    │  └─ ImportParser.swift        # Markdown / TXT 导入规则（对齐 Android BackUp）
    ├─ Theme/Theme.swift            # 语义色板（自动适配深浅色）
+   ├─ Services/WebDAVClient.swift  # WebDAV 客户端（Basic 认证 + PROPFIND/MKCOL/PUT/GET/DELETE）
    ├─ Views/
    │  ├─ RootView.swift            # TabView：笔记 / 标签 / 设置
    │  ├─ Home/                     # HomeView（搜索、标签筛选、多选）、NoteCardView
    │  ├─ Editor/NoteEditorView.swift
    │  ├─ Detail/                   # NoteDetailView、MarkdownView
    │  ├─ Tags/                     # TagsView、TagNotesView
-   │  ├─ Settings/                 # SettingsView、TrashView、StatsView
+   │  ├─ Settings/                 # SettingsView、WebDAVSyncView、TrashView、StatsView
    │  └─ Components/Components.swift
-   └─ Assets.xcassets/             # AccentColor、AppIcon 占位
+   └─ Assets.xcassets/             # AccentColor、AppIcon（1024×1024）
+tools/make_icon.py                 # 用 Pillow 重新生成 AppIcon.png
 ```
+
+### WebDAV 同步说明
+
+- 入口：**设置 → 数据 → WebDAV 同步**。填写服务器地址（默认 `https://dav.jianguoyun.com/dav/`）、账号、应用密码、远程目录（默认 `IdeaMemo`）。
+- 备份：把当前全部笔记（含回收站、评论、标签置顶）编码为 `IdeaMemo-yyyyMMdd-HHmmss.json` 上传到 `<服务器>/<远程目录>/`，目录不存在会自动 `MKCOL` 创建。
+- 恢复：`PROPFIND Depth:1` 列出远端 `.json` 备份（按名称倒序），点选后下载并**合并**导入本机（不覆盖已有笔记），左滑可删除远端备份。
+- 仅支持 Basic 认证（坚果云、Nextcloud/ownCloud 应用密码、群晖等均可）；两台 iOS 设备之间可通过同一个 WebDAV 目录互相备份/恢复。Android 版的 WebDAV 备份是 HTML-ZIP 格式，iOS 版暂不解析该格式，跨平台迁移请用 Markdown 导出/导入。
+- WebDAV 密码按原版做法保存在本机 `UserDefaults`，未写入系统钥匙串。
 
 数据目录（App 沙盒内）：
 
@@ -110,10 +121,10 @@ open IdeaMemo.xcodeproj        # 选真机/模拟器运行
 
 ## 路线图
 
-1. WebDAV 同步（对齐原版备份/恢复）
-2. 语音笔记（AVFoundation 录音与播放）
-3. 相册瀑布流 + 日历热力图
-4. 分享为图片（ImageRenderer）+ Share Extension 接收系统分享
-5. 生物识别锁（LocalAuthentication）
-6. SwiftData 替换 JSON 存储、ZIP 完整备份（含附件二进制）
-7. AI 摘要（DeepSeek API）
+1. 语音笔记（AVFoundation 录音与播放）
+2. 相册瀑布流 + 日历热力图
+3. 分享为图片（ImageRenderer）+ Share Extension 接收系统分享
+4. 生物识别锁（LocalAuthentication）
+5. SwiftData 替换 JSON 存储、ZIP 完整备份（含附件二进制）
+6. AI 摘要（DeepSeek API）
+7. WebDAV 增量同步（按更新时间合并）与 Android HTML-ZIP 备份兼容

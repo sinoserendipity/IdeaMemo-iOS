@@ -32,10 +32,20 @@ final class AppSettings {
     private static let fontKey = "settings.fontScale"
     private static let historyKey = "settings.searchHistory"
     private static let maxHistory = 12
+    private static let davServerKey = "settings.webdavServer"
+    private static let davUserKey = "settings.webdavUser"
+    private static let davPasswordKey = "settings.webdavPassword"
+    private static let davDirKey = "settings.webdavDir"
+    static let defaultWebDAVServer = "https://dav.jianguoyun.com/dav/"
+    static let defaultWebDAVDir = "IdeaMemo"
 
     var themeMode: ThemeMode
     var fontScale: Int
     var searchHistory: [String]
+    var webdavServer: String
+    var webdavUser: String
+    var webdavPassword: String
+    var webdavDir: String
 
     init() {
         let defaults = UserDefaults.standard
@@ -43,14 +53,34 @@ final class AppSettings {
         let storedScale = defaults.integer(forKey: Self.fontKey)
         fontScale = Self.fontScaleOptions.contains(storedScale) ? storedScale : 100
         searchHistory = defaults.stringArray(forKey: Self.historyKey) ?? []
+        webdavServer = defaults.string(forKey: Self.davServerKey) ?? Self.defaultWebDAVServer
+        webdavUser = defaults.string(forKey: Self.davUserKey) ?? ""
+        webdavPassword = defaults.string(forKey: Self.davPasswordKey) ?? ""
+        webdavDir = defaults.string(forKey: Self.davDirKey) ?? Self.defaultWebDAVDir
     }
 
-    /// Persists the current values. Call after changing `themeMode` / `fontScale`.
+    /// Persists the current values. Call after changing any setting.
     func persist() {
         let defaults = UserDefaults.standard
         defaults.set(themeMode.rawValue, forKey: Self.themeKey)
         defaults.set(fontScale, forKey: Self.fontKey)
         defaults.set(searchHistory, forKey: Self.historyKey)
+        defaults.set(webdavServer, forKey: Self.davServerKey)
+        defaults.set(webdavUser, forKey: Self.davUserKey)
+        defaults.set(webdavPassword, forKey: Self.davPasswordKey)
+        defaults.set(webdavDir, forKey: Self.davDirKey)
+    }
+
+    /// Remote directory used on the WebDAV server; falls back to `IdeaMemo` when blank.
+    var webdavDirectory: String {
+        let trimmed = webdavDir.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? Self.defaultWebDAVDir : trimmed
+    }
+
+    var hasWebDAVConfig: Bool {
+        !webdavServer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !webdavUser.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !webdavPassword.isEmpty
     }
 
     var dynamicTypeSize: DynamicTypeSize {
