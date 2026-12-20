@@ -11,12 +11,18 @@ enum DateText {
     static let fullFormatter = makeFormatter("yyyy-MM-dd HH:mm")
     static let markdownFormatter = makeFormatter("yyyy/MM/dd HH:mm")
     static let dayFormatter = makeFormatter("yyyy-MM-dd")
+    static let slashDayFormatter = makeFormatter("yyyy/MM/dd")
     static let timeFormatter = makeFormatter("HH:mm")
     static let monthDayFormatter = makeFormatter("MM-dd HH:mm")
 
     /// "2026-12-19 13:14"
     static func full(_ millis: Int64) -> String {
         fullFormatter.string(from: Date(millis: millis))
+    }
+
+    /// "2026/12/19" — same day format the Android app uses in `Long.toDate()` (AI prompt source).
+    static func slashDay(_ millis: Int64) -> String {
+        slashDayFormatter.string(from: Date(millis: millis))
     }
 
     /// "2026/12/19 13:14" — same format the Android app writes in Markdown export headers.

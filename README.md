@@ -35,12 +35,12 @@
 | 应用图标 | ✅ | 1024×1024 不透明 PNG（`tools/make_icon.py` 可重新生成） |
 | 语音笔记 | ✅ | 编辑页底部「录音」按钮：首次使用请求麦克风权限，底部弹出录音条（闪烁红点、等宽计时、动态波形、取消 / 完成），时长不足 600ms 自动丢弃；录音以 AAC `.m4a` 保存为音频附件（详情页、首页卡片、日历当日卡片、编辑页均可直接播放/暂停，显示 `mm:ss / mm:ss` 进度，编辑页可删除）。全局单播放器，同一时间只播一段，离开页面自动停止 |
 | 多语言 | ✅ | 设置 → 外观 → 语言：跟随系统 / 简体中文 / English，切换即时生效无需重启；界面文案、日历与统计日期格式、提示弹窗、错误信息均随语言切换（English 翻译表在 `IdeaMemo/en.lproj/Localizable.strings`） |
+| AI 摘要（DeepSeek） | ✅ | 设置 → 工具 → AI 摘要：DeepSeek API Key 保存在系统钥匙串（可保存 / 替换 / 移除 / 测试连通，不写入任何备份）；时间范围 最近 7 天 / 最近一个月 / 最近三个月 / 最近半年；「生成总结」输出「内容总结 + 思考与洞察」两段 Markdown；「自己输入内容」可对所选范围笔记自由提问；会话内按笔记内容 SHA-256 缓存避免重复扣费 |
 
 ### 暂未移植（见路线图）
 
 - 系统分享接收（Share Extension）、局域网查看（原版内嵌 Ktor 服务端）
 - 悬浮速记球（iOS 系统限制，无同类能力，可用 Widget / 快捷指令替代）
-- AI 摘要（DeepSeek）
 - JSON 备份暂不包含图片二进制，仅含笔记、评论、标签与附件文件名
 
 ## 目录结构
@@ -55,7 +55,8 @@ IdeaMemo-iOS/
   │  ├─ Models.swift              # Note / NoteComment / Attachment / TagSummary / BackupFile
   │  ├─ TagParser.swift           # 标签解析、重命名、删除（对齐 Android TopicUtils）
   │  ├─ DayLevel.swift            # 单日活跃等级（日历圆点 / 热力图色块共用）
-  │  └─ Statistics.swift          # 统计分析聚合（总览 / 7 天 / 月度 / 年度 / 作息 / 标签分布）
+  │  ├─ Statistics.swift          # 统计分析聚合（总览 / 7 天 / 月度 / 年度 / 作息 / 标签分布）
+  │  └─ AISummary.swift           # AI 摘要：时间范围、笔记源拼装、DeepSeek 提示词（中/英）
   ├─ Store/
   │  ├─ NoteStore.swift           # 唯一数据源：JSON 持久化、CRUD、备份、导入导出、按日统计
   │  └─ AppSettings.swift         # 主题 / 字号 / 语言 / 搜索历史 / 默认标签 / 自动链接 / 应用锁 / 排序 / 标签排序
@@ -71,6 +72,8 @@ IdeaMemo-iOS/
    │  ├─ WebDAVClient.swift        # WebDAV 客户端（Basic 认证 + PROPFIND/MKCOL/PUT/GET/DELETE）
    │  ├─ AudioRecorder.swift       # AVAudioRecorder 录音（AAC m4a、计时、最短时长校验）
    │  ├─ AudioPlayback.swift       # 全局单例播放器（AVAudioPlayer、进度、同一时间只播一段）
+   │  ├─ DeepSeekService.swift     # DeepSeek Chat Completions 客户端（总结 / 提问 / 连通测试 / 内存缓存）
+   │  ├─ DeepSeekKeychain.swift    # DeepSeek API Key 的钥匙串读写（仅本机、不进备份）
    │  └─ BiometricAuth.swift       # LocalAuthentication 封装（面容 ID / 触控 ID）
    ├─ Views/
   │  ├─ RootView.swift            # TabView：笔记 / 标签 / 日历 / 设置 + 应用锁门禁 + locale 注入
@@ -80,7 +83,7 @@ IdeaMemo-iOS/
   │  ├─ Detail/                   # NoteDetailView、MarkdownView、ImagePagerView（轮播/全屏查看/存图）、ShareCardView（分享为图片）
   │  ├─ Calendar/CalendarView.swift  # 日历 Tab（月历 + 当日笔记）
   │  ├─ Tags/                     # TagsView、TagNotesView
-  │  ├─ Settings/                 # SettingsView、WebDAVSyncView、TrashView、StatsView、HeatMapView（热力图）、GalleryView（相册瀑布流）
+  │  ├─ Settings/                 # SettingsView、WebDAVSyncView、TrashView、StatsView、HeatMapView（热力图）、GalleryView（相册瀑布流）、AISummaryView（AI 摘要）
   │  └─ Components/               # Components.swift、CameraPicker.swift（相机封装）、AudioPlayerCard.swift、RecordingBar.swift
    ├─ en.lproj/Localizable.strings  # 英文翻译表（键为简体中文源文案）
    └─ Assets.xcassets/             # AccentColor、AppIcon（1024×1024）
@@ -124,6 +127,15 @@ Application Support/IdeaMemo/
 - 源码以简体中文为源文案：`Text("…")` 等 SwiftUI 字面量由系统按 `RootView` 注入的 `.locale` 查 `en.lproj/Localizable.strings`；动态拼接与弹窗文案用 `L(_:)` / `Lf(_:_:)` 按当前语言查表。
 - 日历、热力图、统计里的日期格式也分中英文两套（如 `12月19日 周六` / `Dec 19 · Sat`）。
 - 目前未做繁体中文；用户笔记内容、欢迎示例笔记保持原文不翻译。
+
+## AI 摘要说明
+
+- 入口：**设置 → 工具 → AI 摘要**。首次使用需在页面底部的「DeepSeek API Key」卡片粘贴 Key（`sk-…`），点「保存」后写入系统钥匙串；已保存时可「更新」或「移除」，也可点绿色「测试连通」用一次极小请求验证 Key（输入框里有未保存的新 Key 时优先测试它）。
+- 生成总结：选时间范围（最近 7 天 / 最近一个月 / 最近三个月 / 最近半年）→ 点「生成总结」。只取该范围内未删除、正文非空的笔记（按创建时间倒序，最多 120 条，每条截断 800 字），拼成 `【yyyy/MM/dd】标题 + 正文` 发给 DeepSeek（模型 `deepseek-v4-flash`，`thinking: disabled`，`max_tokens: 1200`），输出「内容总结 / 思考与洞察」两段 Markdown，在结果卡片里用应用内 Markdown 渲染器展示。
+- 自己输入内容：在「自己输入内容」里写问题（如“这周我最常焦虑的是什么？”），点「发送给 AI」，模型只依据所选范围的笔记回答；结果标题为「AI 回答（参考 N 条笔记）」。
+- 隐私：Key 只存在本机钥匙串（`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`），不写入 `UserDefaults`、不参与 JSON / HTML-ZIP / TXT 任何导出备份；只有点「生成总结」或「发送给 AI」时才会把所选范围的笔记发送给 DeepSeek；同一份笔记内容在一次会话内会按 SHA-256 缓存总结结果，避免重复点击重复扣费（提问不缓存）。
+- 错误提示与原版一致：Key 无效、余额不足、请求过频、服务不可用等都会在结果卡片里显示对应中文/英文说明；接口返回的原始错误信息不会直接暴露。
+- 界面语言为 English 时，提示词也会切换为英文，并要求模型用英文输出。
 
 ## 构建：Windows 写代码 → 云端出 IPA → 本地自签
 
@@ -169,9 +181,9 @@ open IdeaMemo.xcodeproj        # 选真机/模拟器运行
 
 ## 路线图
 
-1. Share Extension 接收系统分享、局域网查看
-2. SwiftData 替换 JSON 存储
-3. AI 摘要（DeepSeek API）
-4. WebDAV 增量同步（按更新时间合并）与 Android HTML-ZIP 备份兼容（本地 HTML-ZIP 导入导出已支持）
-5. 标签页分组层级 / 年份详情、日期区间筛选、繁体中文
-6. 统计增强（自定义时间范围等）
+1. WebDAV 切到 HTML-ZIP，与 Android 真正互通（本地 HTML-ZIP 逻辑已具备，主要是换上传/下载格式）
+2. Share Extension 接收系统分享、局域网查看
+3. SwiftData 替换 JSON 存储
+4. 标签页分组层级 / 年份详情、日期区间筛选、繁体中文
+5. 统计增强（自定义时间范围等）
+6. 新版本检查（查 GitHub Releases）、首页底部速记输入框

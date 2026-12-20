@@ -178,12 +178,17 @@ struct SettingsView: View {
                     } label: {
                         Label("统计与热力图", systemImage: "chart.bar")
                     }
+                    NavigationLink {
+                        AISummaryView()
+                    } label: {
+                        Label("AI 摘要", systemImage: "sparkles")
+                    }
                 }
 
                 Section("关于") {
                     LabeledContent("版本") { Text("3.2.0 (iOS 移植版)") }
                     LabeledContent("数据存储") { Text("仅保存在本机") }
-                    Text("移植自 Android 版 IdeaMemo 的核心功能：笔记增删改查、#标签、Markdown、搜索、回收站、评论、日历、热力图、相册浏览、列表排序、WebDAV 同步、导入导出、默认标签、分享为图片、语音笔记、多语言、\(BiometricAuth.biometryName)锁、自动识别链接。AI 摘要等见 README 路线图。")
+                    Text("移植自 Android 版 IdeaMemo 的核心功能：笔记增删改查、#标签、Markdown、搜索、回收站、评论、日历、热力图、相册浏览、列表排序、WebDAV 同步、导入导出、默认标签、分享为图片、语音笔记、多语言、AI 摘要、\(BiometricAuth.biometryName)锁、自动识别链接。更多功能见 README 路线图。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
