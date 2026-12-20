@@ -11,6 +11,7 @@ struct NoteDetailView: View {
     @State private var commentText = ""
     @State private var showDeleteConfirm = false
     @State private var shareItem: ShareImageItem?
+    @State private var selectedTag: String?
 
     private var note: Note? {
         store.note(id: noteId)
@@ -37,6 +38,9 @@ struct NoteDetailView: View {
         }
         .sheet(item: $shareItem) { item in
             ActivityView(items: [item.image])
+        }
+        .navigationDestination(item: $selectedTag) { tag in
+            TagNotesView(tag: tag)
         }
         .confirmationDialog("移入回收站？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
             Button("移入回收站", role: .destructive) {
@@ -109,25 +113,32 @@ struct NoteDetailView: View {
                 .foregroundStyle(.secondary)
 
                 if !note.content.isEmpty {
-                    MarkdownView(text: note.content)
+                    MarkdownView(text: note.content) { tag in
+                        selectedTag = tag
+                    }
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(Theme.card)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
 
-                let images = note.attachments.filter { $0.type == .image }
+                let images = note.attachments
+                    .filter { $0.type == .image }
+                    .compactMap { store.image(for: $0) }
                 if !images.isEmpty {
-                    ForEach(images) { attachment in
-                        AttachmentImageView(attachment: attachment, height: 240)
-                    }
+                    NoteImagePager(images: images, dateText: DateText.full(note.createTime))
                 }
 
                 if !note.tags.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
                             ForEach(note.tags, id: \.self) { tag in
-                                TagChip(text: TagParser.display(tag))
+                                Button {
+                                    selectedTag = tag
+                                } label: {
+                                    TagChip(text: TagParser.display(tag))
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
                     }

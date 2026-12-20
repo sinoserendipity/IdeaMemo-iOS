@@ -5,6 +5,10 @@ struct NoteCardView: View {
     let note: Note
     var isSelecting: Bool = false
     var isSelected: Bool = false
+    /// When provided, tag chips become tappable and report the tag (with leading `#`).
+    var onTagTap: ((String) -> Void)? = nil
+
+    @State private var isExpanded = false
 
     private var imageAttachments: [Attachment] {
         note.attachments.filter { $0.type == .image }
@@ -12,6 +16,10 @@ struct NoteCardView: View {
 
     private var hasTitle: Bool {
         !(note.title ?? "").isEmpty
+    }
+
+    private var isLongContent: Bool {
+        note.content.count > 200
     }
 
     var body: some View {
@@ -38,7 +46,19 @@ struct NoteCardView: View {
                         }
                     }
                     if !note.content.isEmpty {
-                        MarkdownPreviewText(text: note.content, lineLimit: 5)
+                        MarkdownPreviewText(text: note.content, lineLimit: isExpanded ? nil : 8)
+                    }
+                    if isLongContent {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.15)) {
+                                isExpanded.toggle()
+                            }
+                        } label: {
+                            Text(isExpanded ? "收起" : "全文")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(Theme.accent)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 Spacer(minLength: 0)
@@ -61,7 +81,16 @@ struct NoteCardView: View {
             if !note.tags.isEmpty {
                 HStack(spacing: 6) {
                     ForEach(note.tags.prefix(3), id: \.self) { tag in
-                        TagChip(text: TagParser.display(tag))
+                        if let onTagTap {
+                            Button {
+                                onTagTap(tag)
+                            } label: {
+                                TagChip(text: TagParser.display(tag))
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            TagChip(text: TagParser.display(tag))
+                        }
                     }
                     if note.tags.count > 3 {
                         Text("+\(note.tags.count - 3)")
@@ -73,6 +102,9 @@ struct NoteCardView: View {
 
             HStack(spacing: 12) {
                 Text(DateText.relative(note.createTime))
+                if note.updateTime > note.createTime + 1000 {
+                    Text("更新于 \(DateText.relative(note.updateTime))")
+                }
                 if !note.comments.isEmpty {
                     Label("\(note.comments.count)", systemImage: "bubble.right")
                 }
@@ -100,7 +132,7 @@ struct NoteCardView: View {
 struct MarkdownPreviewText: View {
     @Environment(AppSettings.self) private var settings
     let text: String
-    var lineLimit: Int = 4
+    var lineLimit: Int? = 4
 
     var body: some View {
         Text(MarkdownParser.inline(previewText, autoLink: settings.autoLinkEnabled))

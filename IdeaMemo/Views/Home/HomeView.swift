@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 
 enum HomeRoute: Hashable {
     case note(Int64)
@@ -21,6 +23,36 @@ struct HomeView: View {
     @State private var isSelecting = false
     @State private var selection = Set<Int64>()
     @State private var editorTarget: EditorTarget?
+    @State private var commentTarget: Note?
+    @State private var commentDraft = ""
+    @State private var deleteTarget: Note?
+    @State private var shareItem: ShareImageItem?
+    @State private var exportFile: ExportFile?
+    @State private var exportName = "IdeaMemo-note"
+    @State private var showExporter = false
+    @State private var toastText: String?
+
+    private var markdownType: UTType {
+        UTType(filenameExtension: "md") ?? .plainText
+    }
+
+    private var commentBinding: Binding<Bool> {
+        Binding(
+            get: { commentTarget != nil },
+            set: { newValue in
+                if !newValue { commentTarget = nil }
+            }
+        )
+    }
+
+    private var deleteBinding: Binding<Bool> {
+        Binding(
+            get: { deleteTarget != nil },
+            set: { newValue in
+                if !newValue { deleteTarget = nil }
+            }
+        )
+    }
 
     private var trimmedQuery: String {
         query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -65,6 +97,52 @@ struct HomeView: View {
                 if isSelecting {
                     selectionBar
                 }
+            }
+            .overlay(alignment: .bottom) {
+                toastOverlay
+            }
+            .animation(.easeInOut(duration: 0.2), value: toastText)
+            .sheet(item: $shareItem) { item in
+                ActivityView(items: [item.image])
+            }
+            .fileExporter(
+                isPresented: $showExporter,
+                document: exportFile,
+                contentType: markdownType,
+                defaultFilename: exportName
+            ) { result in
+                switch result {
+                case .success:
+                    showToast("已导出")
+                case .failure(let error):
+                    showToast("导出失败：\(error.localizedDescription)")
+                }
+            }
+            .alert("批注", isPresented: commentBinding) {
+                TextField("写评论…", text: $commentDraft)
+                Button("取消", role: .cancel) {
+                    commentDraft = ""
+                    commentTarget = nil
+                }
+                Button("发送") {
+                    sendComment()
+                }
+            } message: {
+                Text(commentPrompt)
+            }
+            .confirmationDialog("移入回收站？", isPresented: deleteBinding, titleVisibility: .visible) {
+                Button("移入回收站", role: .destructive) {
+                    if let target = deleteTarget {
+                        store.moveToTrash([target.id])
+                        selection.remove(target.id)
+                    }
+                    deleteTarget = nil
+                }
+                Button("取消", role: .cancel) {
+                    deleteTarget = nil
+                }
+            } message: {
+                Text("之后可在「设置 → 回收站」中恢复")
             }
         }
     }
@@ -211,15 +289,7 @@ struct HomeView: View {
             ScrollView {
                 LazyVStack(spacing: 12) {
                     ForEach(list) { note in
-                        NoteCardView(
-                            note: note,
-                            isSelecting: isSelecting,
-                            isSelected: selection.contains(note.id)
-                        )
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            handleTap(note)
-                        }
+                        noteRow(note)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -249,7 +319,153 @@ struct HomeView: View {
         .background(.ultraThinMaterial)
     }
 
+    // MARK: - Note row
+
+    @ViewBuilder
+    private func noteRow(_ note: Note) -> some View {
+        let tagHandler: ((String) -> Void)? = isSelecting ? nil : { tag in
+            path.append(.tag(tag))
+        }
+        let card = NoteCardView(
+            note: note,
+            isSelecting: isSelecting,
+            isSelected: selection.contains(note.id),
+            onTagTap: tagHandler
+        )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            handleTap(note)
+        }
+
+        if isSelecting {
+            card
+        } else {
+            card.contextMenu {
+                Button {
+                    beginComment(note)
+                } label: {
+                    Label("批注", systemImage: "text.bubble")
+                }
+                Button {
+                    copyNote(note)
+                } label: {
+                    Label("复制", systemImage: "doc.on.doc")
+                }
+                Button {
+                    shareAsImage(note)
+                } label: {
+                    Label("分享为图片", systemImage: "photo.on.rectangle")
+                }
+                Button {
+                    exportSingleMarkdown(note)
+                } label: {
+                    Label("导出 Markdown", systemImage: "square.and.arrow.up")
+                }
+                Button(role: .destructive) {
+                    deleteTarget = note
+                } label: {
+                    Label("移入回收站", systemImage: "trash")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var toastOverlay: some View {
+        if let toastText {
+            Text(toastText)
+                .font(.subheadline)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(Color.black.opacity(0.78))
+                .clipShape(Capsule())
+                .padding(.bottom, isSelecting ? 78 : 24)
+                .transition(.opacity)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var commentPrompt: String {
+        guard let target = commentTarget else { return "" }
+        if let title = target.title, !title.isEmpty {
+            return title
+        }
+        return String(target.content.prefix(40))
+    }
+
     // MARK: - Actions
+
+    private func beginComment(_ note: Note) {
+        commentDraft = ""
+        commentTarget = note
+    }
+
+    private func sendComment() {
+        guard let target = commentTarget else { return }
+        store.addComment(noteId: target.id, text: commentDraft)
+        commentDraft = ""
+        commentTarget = nil
+        showToast("已添加批注")
+    }
+
+    private func noteShareText(_ note: Note) -> String {
+        var parts: [String] = []
+        if let title = note.title, !title.isEmpty {
+            parts.append(title)
+        }
+        if !note.content.isEmpty {
+            parts.append(note.content)
+        }
+        return parts.joined(separator: "\n\n")
+    }
+
+    private func copyNote(_ note: Note) {
+        let text = noteShareText(note)
+        guard !text.isEmpty else { return }
+        UIPasteboard.general.string = text
+        showToast("已复制到剪贴板")
+    }
+
+    private func shareAsImage(_ note: Note) {
+        let images = note.attachments
+            .filter { $0.type == .image }
+            .compactMap { store.image(for: $0) }
+        if let image = ShareImageRenderer.render(note: note, images: images, autoLink: settings.autoLinkEnabled) {
+            shareItem = ShareImageItem(image: image)
+        } else {
+            showToast("生成图片失败")
+        }
+    }
+
+    private func exportSingleMarkdown(_ note: Note) {
+        let markdown = store.exportMarkdown(for: note)
+        guard let data = markdown.data(using: .utf8) else {
+            showToast("导出失败：无法编码文本")
+            return
+        }
+        exportFile = ExportFile(data: data)
+        let rawName: String
+        if let title = note.title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+            rawName = String(title.prefix(30))
+        } else {
+            rawName = "IdeaMemo-note"
+        }
+        let invalid = CharacterSet(charactersIn: "\\/:*?\"<>|\r\n")
+        let cleaned = rawName.components(separatedBy: invalid).joined(separator: "_")
+        exportName = cleaned.isEmpty ? "IdeaMemo-note" : cleaned
+        showExporter = true
+    }
+
+    private func showToast(_ text: String) {
+        toastText = text
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            if toastText == text {
+                toastText = nil
+            }
+        }
+    }
 
     private func handleTap(_ note: Note) {
         if isSelecting {

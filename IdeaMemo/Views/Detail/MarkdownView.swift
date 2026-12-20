@@ -1,12 +1,15 @@
 import SwiftUI
 
 /// Full block-level markdown renderer (see `MarkdownParser` for the supported syntax).
+/// Text is selectable; when `onTagTap` is provided, `#tag` tokens inside the body are
+/// tappable and report the token (with leading `#`) back to the caller.
 struct MarkdownView: View {
     @Environment(AppSettings.self) private var settings
     let text: String
+    var onTagTap: ((String) -> Void)? = nil
 
     private func inline(_ content: String) -> AttributedString {
-        MarkdownParser.inline(content, autoLink: settings.autoLinkEnabled)
+        MarkdownParser.inline(content, autoLink: settings.autoLinkEnabled, tagLinks: onTagTap != nil)
     }
 
     var body: some View {
@@ -16,6 +19,19 @@ struct MarkdownView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.openURL, OpenURLAction { url in
+            if url.scheme == MarkdownParser.tagLinkScheme {
+                let tag = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                    .queryItems?
+                    .first(where: { $0.name == "tag" })?
+                    .value
+                if let tag, !tag.isEmpty {
+                    onTagTap?(tag)
+                    return .handled
+                }
+            }
+            return .systemAction
+        })
     }
 
     @ViewBuilder
@@ -26,11 +42,13 @@ struct MarkdownView: View {
                 .font(.system(size: headingSize(level), weight: .bold))
                 .padding(.top, 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
 
         case .paragraph(let content):
             Text(inline(content))
                 .font(.body)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
 
         case .bullet(let content):
             HStack(alignment: .top, spacing: 8) {
@@ -40,6 +58,7 @@ struct MarkdownView: View {
                 Text(inline(content))
                     .font(.body)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
             }
 
         case .ordered(let marker, let content):
@@ -50,6 +69,7 @@ struct MarkdownView: View {
                 Text(inline(content))
                     .font(.body)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
             }
 
         case .quote(let content):
@@ -64,12 +84,14 @@ struct MarkdownView: View {
                         .fill(Theme.accent)
                         .frame(width: 3)
                 }
+                .textSelection(.enabled)
 
         case .code(let content):
             ScrollView(.horizontal, showsIndicators: false) {
                 Text(content)
                     .font(.system(.callout, design: .monospaced))
                     .padding(10)
+                    .textSelection(.enabled)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.codeBackground)

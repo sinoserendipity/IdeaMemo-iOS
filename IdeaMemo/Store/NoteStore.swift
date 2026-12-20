@@ -416,14 +416,20 @@ final class NoteStore {
         var output = ""
         let ordered = activeNotes.sorted { $0.createTime < $1.createTime }
         for note in ordered {
-            output += "### \(DateText.markdown(note.createTime))\n"
-            if let title = note.title, !title.isEmpty {
-                let singleLine = title.replacingOccurrences(of: "\n", with: " ")
-                output += "<!-- title: \(singleLine) -->\n"
-            }
-            output += note.content
-            output += "\n\n"
+            output += exportMarkdown(for: note)
         }
+        return output
+    }
+
+    /// Single-note Markdown export using the same format as `exportMarkdown()`.
+    func exportMarkdown(for note: Note) -> String {
+        var output = "### \(DateText.markdown(note.createTime))\n"
+        if let title = note.title, !title.isEmpty {
+            let singleLine = title.replacingOccurrences(of: "\n", with: " ")
+            output += "<!-- title: \(singleLine) -->\n"
+        }
+        output += note.content
+        output += "\n\n"
         return output
     }
 

@@ -1,5 +1,7 @@
 import SwiftUI
 import PhotosUI
+import AVFoundation
+import UIKit
 
 /// Create / edit sheet. New notes are created with `existing == nil`.
 struct NoteEditorView: View {
@@ -13,6 +15,9 @@ struct NoteEditorView: View {
     @State private var attachments: [Attachment]
     @State private var pickedItems: [PhotosPickerItem] = []
     @State private var isLoadingImages = false
+    @State private var showCamera = false
+    @State private var cameraAlertMessage = ""
+    @State private var showCameraAlert = false
 
     init(existing: Note?) {
         existingId = existing?.id
@@ -27,6 +32,12 @@ struct NoteEditorView: View {
 
     private var imageAttachments: [Attachment] {
         attachments.filter { $0.type == .image }
+    }
+
+    /// Existing tags not yet used in this note, offered as quick-insert chips.
+    private var insertableTags: [String] {
+        let used = Set(liveTags)
+        return Array(store.allTags().map(\.tag).filter { !used.contains($0) }.prefix(20))
     }
 
     var body: some View {
@@ -49,6 +60,26 @@ struct NoteEditorView: View {
                         TextEditor(text: $content)
                             .scrollContentBackground(.hidden)
                             .frame(minHeight: 220)
+                    }
+
+                    if !insertableTags.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("快速插入标签")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 6) {
+                                    ForEach(insertableTags, id: \.self) { tag in
+                                        Button {
+                                            insertTag(tag)
+                                        } label: {
+                                            TagChip(text: TagParser.display(tag))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     if !liveTags.isEmpty {
@@ -92,9 +123,19 @@ struct NoteEditorView: View {
                             Label("添加图片", systemImage: "photo.on.rectangle.angled")
                                 .font(.subheadline)
                         }
+                        Button {
+                            openCamera()
+                        } label: {
+                            Label("拍照", systemImage: "camera")
+                                .font(.subheadline)
+                        }
                         if isLoadingImages {
                             ProgressView()
                         }
+                        Spacer(minLength: 0)
+                        Text("\(content.count) 字")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .padding(16)
@@ -121,7 +162,58 @@ struct NoteEditorView: View {
                     await loadPicked(items)
                 }
             }
+            .fullScreenCover(isPresented: $showCamera) {
+                CameraPicker(
+                    onCapture: { image in
+                        handleCaptured(image)
+                        showCamera = false
+                    },
+                    onCancel: {
+                        showCamera = false
+                    }
+                )
+                .ignoresSafeArea()
+            }
+            .alert("提示", isPresented: $showCameraAlert) {
+                Button("好的", role: .cancel) {}
+            } message: {
+                Text(cameraAlertMessage)
+            }
         }
+    }
+
+    private func insertTag(_ tag: String) {
+        let token = TagParser.display(tag)
+        if content.isEmpty || content.hasSuffix("\n") || content.hasSuffix(" ") {
+            content += token + " "
+        } else {
+            content += " " + token + " "
+        }
+    }
+
+    private func openCamera() {
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+            cameraAlertMessage = "当前设备不支持拍照。"
+            showCameraAlert = true
+            return
+        }
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        if status == .denied || status == .restricted {
+            cameraAlertMessage = "没有相机权限，请在系统「设置 → IdeaMemo」中允许使用相机。"
+            showCameraAlert = true
+            return
+        }
+        showCamera = true
+    }
+
+    private func handleCaptured(_ image: UIImage) {
+        guard let data = image.jpegData(compressionQuality: 0.85),
+              let attachment = store.saveAttachmentData(data, type: .image, ext: "jpg") else {
+            cameraAlertMessage = "照片保存失败，请重试。"
+            showCameraAlert = true
+            return
+        }
+        attachments.append(attachment)
     }
 
     @MainActor

@@ -126,8 +126,9 @@ enum MarkdownParser {
 
     /// Inline markdown -> AttributedString. Falls back to plain text on parse failure.
     /// When `autoLink` is true, bare URLs / e-mails / phone numbers become tappable links
-    /// (mirrors the Android app's "auto link" switch).
-    static func inline(_ text: String, autoLink: Bool = true) -> AttributedString {
+    /// (mirrors the Android app's "auto link" switch). When `tagLinks` is true, `#tag`
+    /// tokens become links with the custom `ideamemo-tag://` scheme so views can route them.
+    static func inline(_ text: String, autoLink: Bool = true, tagLinks: Bool = false) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         let attributed: AttributedString
         if let parsed = try? AttributedString(markdown: text, options: options) {
@@ -135,7 +136,39 @@ enum MarkdownParser {
         } else {
             attributed = AttributedString(text)
         }
-        return autoLink ? linkifying(attributed) : attributed
+        var result = autoLink ? linkifying(attributed) : attributed
+        if tagLinks {
+            result = linkifyingTags(result)
+        }
+        return result
+    }
+
+    /// Custom scheme used for tappable `#tag` links inside rendered markdown.
+    static let tagLinkScheme = "ideamemo-tag"
+
+    private static func linkifyingTags(_ attributed: AttributedString) -> AttributedString {
+        var result = attributed
+        let plain = String(result.characters)
+        let ns = plain as NSString
+        let matches = TagParser.regex.matches(in: plain, range: NSRange(location: 0, length: ns.length))
+        for match in matches {
+            let token = ns.substring(with: match.range)
+            guard token.count > 1,
+                  let swiftRange = Range(match.range, in: plain),
+                  let lower = AttributedString.Index(swiftRange.lowerBound, within: result),
+                  let upper = AttributedString.Index(swiftRange.upperBound, within: result) else { continue }
+            let range = lower..<upper
+            // Keep explicit markdown links and auto-detected URLs untouched.
+            if result[range].link != nil { continue }
+            var components = URLComponents()
+            components.scheme = tagLinkScheme
+            components.host = "open"
+            components.queryItems = [URLQueryItem(name: "tag", value: token)]
+            if let url = components.url {
+                result[range].link = url
+            }
+        }
+        return result
     }
 
     /// Detects bare links in the rendered text and adds `.link` attributes to them.

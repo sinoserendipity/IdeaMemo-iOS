@@ -25,6 +25,9 @@
 | 自动识别链接 | ✅ | 默认开启，可关闭；正文中的网址、邮箱、电话号码自动变成可点击链接 |
 | 生物识别锁 | ✅ | 面容 ID / 触控 ID 应用锁：启动及从后台返回时验证，开启/关闭开关也需验证 |
 | 分享为图片 | ✅ | 详情页菜单「分享为图片」，把标题、Markdown 正文、前 3 张图片、标签渲染成橙色卡片长图，经系统分享面板发送或保存 |
+| 详情页体验 | ✅ | 图片横向轮播（`1 / N` 角标）、点击全屏查看器（左右翻页、日期、保存到相册）、正文可长按选中复制、正文内 `#标签` 与标签 chip 可点击跳转对应笔记列表 |
+| 卡片与长按菜单 | ✅ | 超过 200 字显示「全文 / 收起」；标签 chip 可点；显示「更新于 …」；长按卡片弹出菜单：批注、复制、分享为图片、导出单篇 Markdown、移入回收站 |
+| 编辑页增强 | ✅ | 已有标签横向快捷插入（去重、最多 20 个）、实时字数统计、拍照添加图片（首次使用会请求相机权限） |
 | 应用图标 | ✅ | 1024×1024 不透明 PNG（`tools/make_icon.py` 可重新生成） |
 
 ### 暂未移植（见路线图）
@@ -62,12 +65,12 @@ IdeaMemo-iOS/
    ├─ Views/
    │  ├─ RootView.swift            # TabView：笔记 / 标签 / 设置 + 应用锁门禁
    │  ├─ LockScreenView.swift      # 锁定界面
-   │  ├─ Home/                     # HomeView（搜索、标签筛选、多选）、NoteCardView
-   │  ├─ Editor/NoteEditorView.swift
-   │  ├─ Detail/                   # NoteDetailView、MarkdownView、ShareCardView（分享为图片）
-   │  ├─ Tags/                     # TagsView、TagNotesView
-   │  ├─ Settings/                 # SettingsView、WebDAVSyncView、TrashView、StatsView
-   │  └─ Components/Components.swift
+  │  ├─ Home/                     # HomeView（搜索、标签筛选、多选、长按菜单）、NoteCardView
+  │  ├─ Editor/NoteEditorView.swift  # 编辑页（标签快捷插入、字数、相册选图、拍照）
+  │  ├─ Detail/                   # NoteDetailView、MarkdownView、ImagePagerView（轮播/全屏查看/存图）、ShareCardView（分享为图片）
+  │  ├─ Tags/                     # TagsView、TagNotesView
+  │  ├─ Settings/                 # SettingsView、WebDAVSyncView、TrashView、StatsView
+  │  └─ Components/               # Components.swift、CameraPicker.swift（相机封装）
    └─ Assets.xcassets/             # AccentColor、AppIcon（1024×1024）
 tools/make_icon.py                 # 用 Pillow 重新生成 AppIcon.png
 ```

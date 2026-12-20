@@ -34,6 +34,8 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         NSPhotoLibraryUsageDescription: 用于从相册选择图片并添加到笔记中。
+        NSPhotoLibraryAddUsageDescription: 用于将笔记中的图片保存到相册。
+        NSCameraUsageDescription: 用于拍照并添加到笔记中。
         NSFaceIDUsageDescription: 用于解锁受保护的笔记。
     settings:
       base:
