@@ -7,8 +7,17 @@ struct NoteCardView: View {
     var isSelected: Bool = false
     /// When provided, tag chips become tappable and report the tag (with leading `#`).
     var onTagTap: ((String) -> Void)? = nil
+    /// Search keyword to highlight inside the title and content preview.
+    var highlight: String? = nil
 
     @State private var isExpanded = false
+
+    private var keyword: String? {
+        guard let value = highlight?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
+            return nil
+        }
+        return value
+    }
 
     private var imageAttachments: [Attachment] {
         note.attachments.filter { $0.type == .image }
@@ -16,6 +25,11 @@ struct NoteCardView: View {
 
     private var audioAttachments: [Attachment] {
         note.attachments.filter { $0.type == .audio }
+    }
+
+    private func highlightedTitle(_ title: String) -> AttributedString {
+        guard let keyword else { return AttributedString(title) }
+        return SearchHighlight.plain(title, query: keyword)
     }
 
     private var hasTitle: Bool {
@@ -44,13 +58,17 @@ struct NoteCardView: View {
                                     .font(.caption)
                                     .foregroundStyle(Theme.accent)
                             }
-                            Text(title)
+                            Text(highlightedTitle(title))
                                 .font(.headline)
                                 .lineLimit(2)
                         }
                     }
                     if !note.content.isEmpty {
-                        MarkdownPreviewText(text: note.content, lineLimit: isExpanded ? nil : 8)
+                        MarkdownPreviewText(
+                            text: note.content,
+                            lineLimit: isExpanded ? nil : 8,
+                            highlight: keyword
+                        )
                     }
                     if isLongContent {
                         Button {
@@ -145,13 +163,25 @@ struct MarkdownPreviewText: View {
     @Environment(AppSettings.self) private var settings
     let text: String
     var lineLimit: Int? = 4
+    var highlight: String? = nil
 
     var body: some View {
-        Text(MarkdownParser.inline(previewText, autoLink: settings.autoLinkEnabled))
+        Text(rendered)
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .lineLimit(lineLimit)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var rendered: AttributedString {
+        var base = MarkdownParser.inline(previewText, autoLink: settings.autoLinkEnabled)
+        guard let keyword = highlight?.trimmingCharacters(in: .whitespacesAndNewlines), !keyword.isEmpty else {
+            return base
+        }
+        // Give the whole string an explicit secondary color so highlighted runs (accent)
+        // stand out regardless of the view's foregroundStyle.
+        base.foregroundColor = Color(uiColor: .secondaryLabel)
+        return SearchHighlight.apply(to: base, query: keyword)
     }
 
     private var previewText: String {

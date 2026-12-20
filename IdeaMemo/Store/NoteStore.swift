@@ -199,6 +199,35 @@ final class NoteStore {
         sortedActiveNotes.filter { $0.tags.contains(tag) }
     }
 
+    /// Distinct years (newest first) in which active notes were created.
+    func years() -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        let ordered = activeNotes.sorted { $0.createTime > $1.createTime }
+        for note in ordered {
+            let year = DateText.year(note.createTime)
+            if seen.insert(year).inserted {
+                result.append(year)
+            }
+        }
+        return result
+    }
+
+    /// Active notes created within a given `yyyy` year, newest first.
+    func notes(inYear year: String) -> [Note] {
+        activeNotes
+            .filter { DateText.year($0.createTime) == year }
+            .sorted { $0.createTime > $1.createTime }
+    }
+
+    /// Active notes whose `createTime` lies in `[start, end]`, newest first
+    /// (mirrors Android `getNotesByCreateTimeRange`).
+    func notes(from start: Int64, to end: Int64) -> [Note] {
+        activeNotes
+            .filter { $0.createTime >= start && $0.createTime <= end }
+            .sorted { $0.createTime > $1.createTime }
+    }
+
     func matches(_ note: Note, query: String) -> Bool {
         let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !keyword.isEmpty else { return true }

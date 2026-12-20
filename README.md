@@ -11,7 +11,7 @@
 | 笔记 CRUD | ✅ | 卡片列表、置顶、标题（可选）、Markdown 正文、图片附件 |
 | #标签系统 | ✅ | 正则与原版一致；多级标签 `#A/B/C` 自动展开为 `#A`、`#A/B`、`#A/B/C`；标签置顶 / 重命名 / 删除 |
 | Markdown 渲染 | ✅ | 标题、段落、无序/有序列表、引用、代码块、分割线、行内样式（粗体/斜体/删除线/链接/行内代码） |
-| 搜索 | ✅ | 标题 + 正文 + 标签全文检索，搜索历史（最近 12 条，本地持久化） |
+| 搜索 | ✅ | 标题 + 正文 + 标签全文检索，搜索历史（最近 12 条，本地持久化）；结果卡片内关键词橙色高亮（不区分大小写） |
 | 回收站 | ✅ | 批量移入、恢复、彻底删除、一键清空（同时清理图片文件） |
 | 评论 | ✅ | 详情页发表 / 长按删除评论 |
 | 随机漫步 | ✅ | 首页右上角骰子按钮随机打开一条旧笔记 |
@@ -36,6 +36,10 @@
 | 语音笔记 | ✅ | 编辑页底部「录音」按钮：首次使用请求麦克风权限，底部弹出录音条（闪烁红点、等宽计时、动态波形、取消 / 完成），时长不足 600ms 自动丢弃；录音以 AAC `.m4a` 保存为音频附件（详情页、首页卡片、日历当日卡片、编辑页均可直接播放/暂停，显示 `mm:ss / mm:ss` 进度，编辑页可删除）。全局单播放器，同一时间只播一段，离开页面自动停止 |
 | 多语言 | ✅ | 设置 → 外观 → 语言：跟随系统 / 简体中文 / English，切换即时生效无需重启；界面文案、日历与统计日期格式、提示弹窗、错误信息均随语言切换（English 翻译表在 `IdeaMemo/en.lproj/Localizable.strings`） |
 | AI 摘要（DeepSeek） | ✅ | 设置 → 工具 → AI 摘要：DeepSeek API Key 保存在系统钥匙串（可保存 / 替换 / 移除 / 测试连通，不写入任何备份）；时间范围 最近 7 天 / 最近一个月 / 最近三个月 / 最近半年；「生成总结」输出「内容总结 + 思考与洞察」两段 Markdown；「自己输入内容」可对所选范围笔记自由提问；会话内按笔记内容 SHA-256 缓存避免重复扣费 |
+| 首页速记输入框 | ✅ | 首页底部常驻输入框（`✍️任何想法…`，多行自适应），不用进编辑页即可记录：输入 `#` 实时弹出标签建议（按「最近使用 / 拼音排序」设置排序，点击替换为 `#标签 `）；支持相册多选图片（最多 3 张）、拍照、录音（录音时输入区切换为录音条）；已选图片缩略图 / 音频播放条可预览与删除；发送后自动附加默认标签、保存为新笔记并清空，多选模式下隐藏 |
+| 标签页分组层级 | ✅ | 标签 Tab 顶部「标签 / 分类」统计卡（标签总数、一级分类数）；「年份」卡列出所有有笔记的年份；标签按一级标签分组为卡片（左侧蓝色竖条 + 父标签名，子标签以可换行胶囊展示：短名 + 数量，按数量降序）；长按胶囊菜单：置顶 / 取消置顶、调整层级、重命名、删除标签。重命名与调整层级弹窗按原版规则校验（空 →「标签名称不能为空」，非法 →「只能包含文字、字母、数字和 /」），调整层级实时预览 `#父/子`（非法红色），确认后一次性同步所有笔记中的该标签及子标签 |
+| 年份详情与日期区间 | ✅ | 标签 Tab 点击年份进入年份详情：按创建时间倒序列出该年笔记，右上角筛选按钮弹出月份面板（全年 / 01–12，选中后标题变为 `yyyy/MM`）；首页工具栏日历按钮打开「时间区间」选择器（开始 / 结束日期，含起止当天），确认后进入按创建时间筛选的笔记列表，标题 `yyyyMMdd-yyyyMMdd` |
+| 多选全选 | ✅ | 首页「选择」进入多选后，底部工具栏新增「全选 / 取消全选」，按当前筛选结果（标签筛选或搜索）一键选择；计数文案为「已选择 N 条」 |
 
 ### 暂未移植（见路线图）
 
@@ -61,9 +65,10 @@ IdeaMemo-iOS/
   │  ├─ NoteStore.swift           # 唯一数据源：JSON 持久化、CRUD、备份、导入导出、按日统计
   │  └─ AppSettings.swift         # 主题 / 字号 / 语言 / 搜索历史 / 默认标签 / 自动链接 / 应用锁 / 排序 / 标签排序
    ├─ Utilities/
-   │  ├─ DateText.swift            # 时间格式化（含原版 Markdown 头的 yyyy/MM/dd HH:mm、今天/昨天）
+   │  ├─ DateText.swift            # 时间格式化（含原版 Markdown 头的 yyyy/MM/dd HH:mm、今天/昨天、年份/月份/yyyyMMdd）
    │  ├─ L10n.swift                # 运行时本地化（L / Lf + 当前语言 bundle）
    │  ├─ MarkdownParser.swift      # 块级 Markdown 解析 + 行内渲染 + 自动识别链接
+   │  ├─ SearchHighlight.swift     # 搜索关键词高亮（AttributedString 区间着色）
    │  ├─ ImportParser.swift        # Markdown / TXT 导入规则（对齐 Android BackUp）
    │  ├─ ZipArchive.swift          # 零依赖 ZIP 读写（stored/deflate、CRC32、Compression 框架）
    │  └─ HTMLBackup.swift          # HTML 备份生成/解析、TXT 导出格式（对齐 Android BackUp）
@@ -78,13 +83,13 @@ IdeaMemo-iOS/
    ├─ Views/
   │  ├─ RootView.swift            # TabView：笔记 / 标签 / 日历 / 统计 / 设置 + 应用锁门禁 + locale 注入
   │  ├─ LockScreenView.swift      # 锁定界面
-  │  ├─ Home/                     # HomeView（搜索、标签筛选、多选、长按菜单、排序菜单）、NoteCardView
+  │  ├─ Home/                     # HomeView（搜索、标签筛选、多选/全选、长按菜单、排序菜单、日期区间入口、搜索高亮）、NoteCardView、QuickInputBar（底部速记输入框）
   │  ├─ Editor/NoteEditorView.swift  # 编辑页（标签快捷插入、字数、相册选图、拍照、录音）
   │  ├─ Detail/                   # NoteDetailView、MarkdownView、ImagePagerView（轮播/全屏查看/存图）、ShareCardView（分享为图片）
   │  ├─ Calendar/CalendarView.swift  # 日历 Tab（月历 + 当日笔记）
-  │  ├─ Tags/                     # TagsView、TagNotesView
+  │  ├─ Tags/                     # TagsView（统计/年份/分组卡片）、TagEditSheet（重命名 / 调整层级）、TagNotesView、YearDetailView（月份筛选）、DateRangeView（日期区间列表与选择器）
   │  ├─ Settings/                 # SettingsView、WebDAVSyncView、TrashView、StatsView、HeatMapView（热力图）、GalleryView（相册瀑布流）、AISummaryView（AI 摘要）
-  │  └─ Components/               # Components.swift、CameraPicker.swift（相机封装）、AudioPlayerCard.swift、RecordingBar.swift
+  │  └─ Components/               # Components.swift、CameraPicker.swift（相机封装）、AudioPlayerCard.swift、RecordingBar.swift、FlowLayout.swift（自动换行布局）
    ├─ en.lproj/Localizable.strings  # 英文翻译表（键为简体中文源文案）
    └─ Assets.xcassets/             # AccentColor、AppIcon（1024×1024）
 tools/make_icon.py                 # 用 Pillow 重新生成 AppIcon.png
@@ -184,6 +189,7 @@ open IdeaMemo.xcodeproj        # 选真机/模拟器运行
 1. WebDAV 切到 HTML-ZIP，与 Android 真正互通（本地 HTML-ZIP 逻辑已具备，主要是换上传/下载格式）
 2. Share Extension 接收系统分享、局域网查看
 3. SwiftData 替换 JSON 存储
-4. 标签页分组层级 / 年份详情、日期区间筛选、繁体中文
+4. 繁体中文
 5. 统计增强（自定义时间范围等）
-6. 新版本检查（查 GitHub Releases）、首页底部速记输入框
+6. 新版本检查（查 GitHub Releases）
+7. 体验补充：首页列表 / 瀑布流切换、随机漫步卡片页、欢迎页、更多信息页、iCloud 自动备份等

@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 enum HomeRoute: Hashable {
     case note(Int64)
     case tag(String)
+    case year(String)
+    case dateRange(start: Int64, end: Int64)
 }
 
 struct EditorTarget: Identifiable {
@@ -30,6 +32,7 @@ struct HomeView: View {
     @State private var exportFile: ExportFile?
     @State private var exportName = "IdeaMemo-note"
     @State private var showExporter = false
+    @State private var showDateRangePicker = false
     @State private var toastText: String?
 
     private var markdownType: UTType {
@@ -88,14 +91,27 @@ struct HomeView: View {
                     NoteDetailView(noteId: id)
                 case .tag(let tag):
                     TagNotesView(tag: tag)
+                case .year(let year):
+                    YearDetailView(year: year)
+                case .dateRange(let start, let end):
+                    DateRangeView(start: start, end: end)
                 }
             }
             .sheet(item: $editorTarget) { target in
                 NoteEditorView(existing: target.isNew ? nil : store.note(id: target.id))
             }
+            .sheet(isPresented: $showDateRangePicker) {
+                DateRangePickerSheet { start, end in
+                    path.append(.dateRange(start: start, end: end))
+                }
+            }
             .safeAreaInset(edge: .bottom) {
                 if isSelecting {
                     selectionBar
+                } else {
+                    QuickInputBar {
+                        showToast("已保存")
+                    }
                 }
             }
             .overlay(alignment: .bottom) {
@@ -168,15 +184,25 @@ struct HomeView: View {
                         settings.persist()
                     } label: {
                         if settings.sortTime == option {
-                            Label(option.label, systemImage: "checkmark")
+                            Label {
+                                Text(LocalizedStringKey(option.label))
+                            } icon: {
+                                Image(systemName: "checkmark")
+                            }
                         } else {
-                            Text(option.label)
+                            Text(LocalizedStringKey(option.label))
                         }
                     }
                 }
             } label: {
                 Image(systemName: "arrow.up.arrow.down")
             }
+            Button {
+                showDateRangePicker = true
+            } label: {
+                Image(systemName: "calendar")
+            }
+            .accessibilityLabel("时间区间")
             Button {
                 randomWalk()
             } label: {
@@ -316,23 +342,42 @@ struct HomeView: View {
     }
 
     private var selectionBar: some View {
-        HStack {
-            Text("已选 \(selection.count) 条")
+        let allSelected = !filteredNotes.isEmpty && filteredNotes.allSatisfy { selection.contains($0.id) }
+        return HStack(spacing: 12) {
+            Text(Lf("已选择 %lld 条", selection.count))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            Spacer()
+            Spacer(minLength: 8)
+            Button {
+                toggleSelectAll()
+            } label: {
+                Text(LocalizedStringKey(allSelected ? "取消全选" : "全选"))
+                    .font(.subheadline.weight(.medium))
+            }
+            .disabled(filteredNotes.isEmpty)
             Button(role: .destructive) {
                 store.moveToTrash(Array(selection))
                 selection.removeAll()
                 isSelecting = false
             } label: {
                 Label("移入回收站", systemImage: "trash")
+                    .font(.subheadline.weight(.medium))
             }
             .disabled(selection.isEmpty)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(.ultraThinMaterial)
+    }
+
+    private func toggleSelectAll() {
+        let ids = filteredNotes.map(\.id)
+        guard !ids.isEmpty else { return }
+        if ids.allSatisfy({ selection.contains($0) }) {
+            selection.removeAll()
+        } else {
+            selection = Set(ids)
+        }
     }
 
     // MARK: - Note row
@@ -346,7 +391,8 @@ struct HomeView: View {
             note: note,
             isSelecting: isSelecting,
             isSelected: selection.contains(note.id),
-            onTagTap: tagHandler
+            onTagTap: tagHandler,
+            highlight: trimmedQuery.isEmpty ? nil : trimmedQuery
         )
         .contentShape(Rectangle())
         .onTapGesture {
@@ -396,7 +442,7 @@ struct HomeView: View {
                 .padding(.vertical, 10)
                 .background(Color.black.opacity(0.78))
                 .clipShape(Capsule())
-                .padding(.bottom, isSelecting ? 78 : 24)
+                .padding(.bottom, isSelecting ? 78 : 132)
                 .transition(.opacity)
                 .allowsHitTesting(false)
         }

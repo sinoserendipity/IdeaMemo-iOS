@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Notes carrying a given tag; pushed from `TagsView`.
+/// Notes carrying a given tag; pushed from `TagsView` / `HomeView` / `NoteDetailView`.
 struct TagNotesView: View {
     @Environment(NoteStore.self) private var store
     let tag: String
@@ -17,7 +17,9 @@ struct TagNotesView: View {
                 ScrollView {
                     LazyVStack(spacing: 12) {
                         ForEach(notes) { note in
-                            NavigationLink(value: note.id) {
+                            NavigationLink {
+                                NoteDetailView(noteId: note.id)
+                            } label: {
                                 NoteCardView(note: note)
                             }
                             .buttonStyle(.plain)
@@ -30,8 +32,5 @@ struct TagNotesView: View {
         .background(Theme.background.ignoresSafeArea())
         .navigationTitle(TagParser.display(tag))
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(for: Int64.self) { id in
-            NoteDetailView(noteId: id)
-        }
     }
 }

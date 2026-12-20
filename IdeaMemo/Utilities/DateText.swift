@@ -12,6 +12,9 @@ enum DateText {
     static let markdownFormatter = makeFormatter("yyyy/MM/dd HH:mm")
     static let dayFormatter = makeFormatter("yyyy-MM-dd")
     static let slashDayFormatter = makeFormatter("yyyy/MM/dd")
+    static let compactDayFormatter = makeFormatter("yyyyMMdd")
+    static let yearFormatter = makeFormatter("yyyy")
+    static let monthFormatter = makeFormatter("MM")
     static let timeFormatter = makeFormatter("HH:mm")
     static let monthDayFormatter = makeFormatter("MM-dd HH:mm")
 
@@ -33,6 +36,21 @@ enum DateText {
     /// "2026-12-19"
     static func day(_ millis: Int64) -> String {
         dayFormatter.string(from: Date(millis: millis))
+    }
+
+    /// "2026" — used by the year filter on the tag page.
+    static func year(_ millis: Int64) -> String {
+        yearFormatter.string(from: Date(millis: millis))
+    }
+
+    /// "12" — used by the month filter inside a year.
+    static func month(_ millis: Int64) -> String {
+        monthFormatter.string(from: Date(millis: millis))
+    }
+
+    /// "20261219" — used by the date range page title.
+    static func compactDay(_ millis: Int64) -> String {
+        compactDayFormatter.string(from: Date(millis: millis))
     }
 
     /// "今天 13:14" / "昨天 09:30" / "12-18 20:00" / "2025-11-01"
