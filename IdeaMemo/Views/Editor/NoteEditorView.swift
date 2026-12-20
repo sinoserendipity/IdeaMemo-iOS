@@ -16,8 +16,9 @@ struct NoteEditorView: View {
     @State private var pickedItems: [PhotosPickerItem] = []
     @State private var isLoadingImages = false
     @State private var showCamera = false
-    @State private var cameraAlertMessage = ""
-    @State private var showCameraAlert = false
+    @State private var alertMessage = ""
+    @State private var showAlert = false
+    @State private var recorder = AudioRecorder()
 
     init(existing: Note?) {
         existingId = existing?.id
@@ -32,6 +33,10 @@ struct NoteEditorView: View {
 
     private var imageAttachments: [Attachment] {
         attachments.filter { $0.type == .image }
+    }
+
+    private var audioAttachments: [Attachment] {
+        attachments.filter { $0.type == .audio }
     }
 
     /// Existing tags not yet used in this note, offered as quick-insert chips.
@@ -137,7 +142,17 @@ struct NoteEditorView: View {
                         }
                     }
 
-                    HStack(spacing: 16) {
+                    if !audioAttachments.isEmpty {
+                        VStack(spacing: 6) {
+                            ForEach(audioAttachments) { attachment in
+                                AudioPlayerCard(attachment: attachment) {
+                                    removeAttachment(attachment)
+                                }
+                            }
+                        }
+                    }
+
+                    HStack(spacing: 12) {
                         PhotosPicker(selection: $pickedItems, maxSelectionCount: 9, matching: .images) {
                             Label("添加图片", systemImage: "photo.on.rectangle.angled")
                                 .font(.subheadline)
@@ -148,6 +163,13 @@ struct NoteEditorView: View {
                             Label("拍照", systemImage: "camera")
                                 .font(.subheadline)
                         }
+                        Button {
+                            startRecording()
+                        } label: {
+                            Label("录音", systemImage: "mic")
+                                .font(.subheadline)
+                        }
+                        .disabled(recorder.isRecording)
                         if isLoadingImages {
                             ProgressView()
                         }
@@ -158,6 +180,19 @@ struct NoteEditorView: View {
                     }
                 }
                 .padding(16)
+            }
+            .safeAreaInset(edge: .bottom) {
+                if recorder.isRecording {
+                    RecordingBar(
+                        elapsedMs: recorder.elapsedMs,
+                        onCancel: {
+                            recorder.cancel()
+                        },
+                        onFinish: {
+                            finishRecording()
+                        }
+                    )
+                }
             }
             .background(Theme.background.ignoresSafeArea())
             .navigationTitle(existingId == nil ? "新建笔记" : "编辑笔记")
@@ -193,12 +228,21 @@ struct NoteEditorView: View {
                 )
                 .ignoresSafeArea()
             }
-            .alert("提示", isPresented: $showCameraAlert) {
+            .alert("提示", isPresented: $showAlert) {
                 Button("好的", role: .cancel) {}
             } message: {
-                Text(cameraAlertMessage)
+                Text(alertMessage)
+            }
+            .onDisappear {
+                recorder.cancel()
+                AudioPlayback.shared.stop()
             }
         }
+    }
+
+    private func showAlertMessage(_ text: String) {
+        alertMessage = L(text)
+        showAlert = true
     }
 
     private func insertTag(_ tag: String) {
@@ -212,14 +256,12 @@ struct NoteEditorView: View {
 
     private func openCamera() {
         guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
-            cameraAlertMessage = "当前设备不支持拍照。"
-            showCameraAlert = true
+            showAlertMessage("当前设备不支持拍照。")
             return
         }
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         if status == .denied || status == .restricted {
-            cameraAlertMessage = "没有相机权限，请在系统「设置 → IdeaMemo」中允许使用相机。"
-            showCameraAlert = true
+            showAlertMessage("没有相机权限，请在系统「设置 → IdeaMemo」中允许使用相机。")
             return
         }
         showCamera = true
@@ -228,10 +270,46 @@ struct NoteEditorView: View {
     private func handleCaptured(_ image: UIImage) {
         guard let data = image.jpegData(compressionQuality: 0.85),
               let attachment = store.saveAttachmentData(data, type: .image, ext: "jpg") else {
-            cameraAlertMessage = "照片保存失败，请重试。"
-            showCameraAlert = true
+            showAlertMessage("照片保存失败，请重试。")
             return
         }
+        attachments.append(attachment)
+    }
+
+    // MARK: - Voice recording
+
+    private func startRecording() {
+        guard !recorder.isRecording else { return }
+        AudioPlayback.shared.stop()
+        Task { @MainActor in
+            let granted = await AudioRecorder.requestPermission()
+            guard granted else {
+                showAlertMessage("需要麦克风权限才能录音，请在系统「设置 → IdeaMemo」中允许使用麦克风。")
+                return
+            }
+            if !recorder.start() {
+                showAlertMessage("录音失败，请重试。")
+            }
+        }
+    }
+
+    private func finishRecording() {
+        guard let result = recorder.stop() else {
+            showAlertMessage("录音时间太短或录音失败，请重试。")
+            return
+        }
+        defer {
+            try? FileManager.default.removeItem(at: result.url)
+        }
+        guard let data = try? Data(contentsOf: result.url), !data.isEmpty else {
+            showAlertMessage("录音保存失败，请重试。")
+            return
+        }
+        guard var attachment = store.saveAttachmentData(data, type: .audio, ext: "m4a") else {
+            showAlertMessage("录音保存失败，请重试。")
+            return
+        }
+        attachment.description = L("语音 ") + DateText.full(Date.nowMillis)
         attachments.append(attachment)
     }
 

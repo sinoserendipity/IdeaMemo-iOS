@@ -33,10 +33,11 @@
 | 相册浏览 | ✅ | 设置 → 工具 → 相册浏览：全部笔记图片按 `yyyy-MM` 倒序分组，双列瀑布流（按图片比例自适应高度），点击进入全屏查看器（左右翻页、每张图各自的时间、保存到相册） |
 | 排序菜单 | ✅ | 首页右上角排序菜单：更新时间倒序/正序、创建时间倒序/正序（置顶笔记始终在前，顺序持久化）；设置 → 记录 → 标签排序方式：最近使用 / 拼音排序，决定编辑页快捷标签顺序 |
 | 应用图标 | ✅ | 1024×1024 不透明 PNG（`tools/make_icon.py` 可重新生成） |
+| 语音笔记 | ✅ | 编辑页底部「录音」按钮：首次使用请求麦克风权限，底部弹出录音条（闪烁红点、等宽计时、动态波形、取消 / 完成），时长不足 600ms 自动丢弃；录音以 AAC `.m4a` 保存为音频附件（详情页、首页卡片、日历当日卡片、编辑页均可直接播放/暂停，显示 `mm:ss / mm:ss` 进度，编辑页可删除）。全局单播放器，同一时间只播一段，离开页面自动停止 |
+| 多语言 | ✅ | 设置 → 外观 → 语言：跟随系统 / 简体中文 / English，切换即时生效无需重启；界面文案、日历与统计日期格式、提示弹窗、错误信息均随语言切换（English 翻译表在 `IdeaMemo/en.lproj/Localizable.strings`） |
 
 ### 暂未移植（见路线图）
 
-- 语音笔记（录音/播放）
 - 系统分享接收（Share Extension）、局域网查看（原版内嵌 Ktor 服务端）
 - 悬浮速记球（iOS 系统限制，无同类能力，可用 Widget / 快捷指令替代）
 - AI 摘要（DeepSeek）
@@ -57,9 +58,10 @@ IdeaMemo-iOS/
   │  └─ Statistics.swift          # 统计分析聚合（总览 / 7 天 / 月度 / 年度 / 作息 / 标签分布）
   ├─ Store/
   │  ├─ NoteStore.swift           # 唯一数据源：JSON 持久化、CRUD、备份、导入导出、按日统计
-  │  └─ AppSettings.swift         # 主题 / 字号 / 搜索历史 / 默认标签 / 自动链接 / 应用锁 / 排序 / 标签排序
+  │  └─ AppSettings.swift         # 主题 / 字号 / 语言 / 搜索历史 / 默认标签 / 自动链接 / 应用锁 / 排序 / 标签排序
    ├─ Utilities/
-   │  ├─ DateText.swift            # 时间格式化（含原版 Markdown 头的 yyyy/MM/dd HH:mm）
+   │  ├─ DateText.swift            # 时间格式化（含原版 Markdown 头的 yyyy/MM/dd HH:mm、今天/昨天）
+   │  ├─ L10n.swift                # 运行时本地化（L / Lf + 当前语言 bundle）
    │  ├─ MarkdownParser.swift      # 块级 Markdown 解析 + 行内渲染 + 自动识别链接
    │  ├─ ImportParser.swift        # Markdown / TXT 导入规则（对齐 Android BackUp）
    │  ├─ ZipArchive.swift          # 零依赖 ZIP 读写（stored/deflate、CRC32、Compression 框架）
@@ -67,17 +69,20 @@ IdeaMemo-iOS/
    ├─ Theme/Theme.swift            # 语义色板（自动适配深浅色）
    ├─ Services/
    │  ├─ WebDAVClient.swift        # WebDAV 客户端（Basic 认证 + PROPFIND/MKCOL/PUT/GET/DELETE）
+   │  ├─ AudioRecorder.swift       # AVAudioRecorder 录音（AAC m4a、计时、最短时长校验）
+   │  ├─ AudioPlayback.swift       # 全局单例播放器（AVAudioPlayer、进度、同一时间只播一段）
    │  └─ BiometricAuth.swift       # LocalAuthentication 封装（面容 ID / 触控 ID）
    ├─ Views/
-  │  ├─ RootView.swift            # TabView：笔记 / 标签 / 日历 / 设置 + 应用锁门禁
+  │  ├─ RootView.swift            # TabView：笔记 / 标签 / 日历 / 设置 + 应用锁门禁 + locale 注入
   │  ├─ LockScreenView.swift      # 锁定界面
   │  ├─ Home/                     # HomeView（搜索、标签筛选、多选、长按菜单、排序菜单）、NoteCardView
-  │  ├─ Editor/NoteEditorView.swift  # 编辑页（标签快捷插入、字数、相册选图、拍照）
+  │  ├─ Editor/NoteEditorView.swift  # 编辑页（标签快捷插入、字数、相册选图、拍照、录音）
   │  ├─ Detail/                   # NoteDetailView、MarkdownView、ImagePagerView（轮播/全屏查看/存图）、ShareCardView（分享为图片）
   │  ├─ Calendar/CalendarView.swift  # 日历 Tab（月历 + 当日笔记）
   │  ├─ Tags/                     # TagsView、TagNotesView
   │  ├─ Settings/                 # SettingsView、WebDAVSyncView、TrashView、StatsView、HeatMapView（热力图）、GalleryView（相册瀑布流）
-  │  └─ Components/               # Components.swift、CameraPicker.swift（相机封装）
+  │  └─ Components/               # Components.swift、CameraPicker.swift（相机封装）、AudioPlayerCard.swift、RecordingBar.swift
+   ├─ en.lproj/Localizable.strings  # 英文翻译表（键为简体中文源文案）
    └─ Assets.xcassets/             # AccentColor、AppIcon（1024×1024）
 tools/make_icon.py                 # 用 Pillow 重新生成 AppIcon.png
 ```
@@ -102,8 +107,23 @@ tools/make_icon.py                 # 用 Pillow 重新生成 AppIcon.png
 ```
 Application Support/IdeaMemo/
 ├─ store.json          # 全部笔记、评论、置顶标签
-└─ attachments/        # 图片附件
+└─ attachments/        # 图片与录音附件（图片 .jpg，录音 .m4a）
 ```
+
+## 语音笔记说明
+
+- 入口：**新建 / 编辑笔记 → 底部「录音」**。首次点击会弹出系统麦克风授权；未授权时提示到「设置 → IdeaMemo」开启。
+- 录音中底部出现录音条：闪烁红点、`mm:ss` 计时、22 根动态波形条，左侧 ✕ 取消并丢弃，右侧 ✓ 完成并保存为音频附件。
+- 时长不足 600ms 视为误触，自动丢弃并提示；录音文件为 AAC（44.1kHz、单声道、128kbps）`.m4a`。
+- 播放：首页卡片、详情页、日历当日卡片、编辑页都会把音频附件显示为播放条，点击圆形按钮播放/暂停，显示 `mm:ss / mm:ss` 进度。同一时间只播放一段，离开编辑页/详情页自动停止。
+- 录音会随 JSON 备份、HTML-ZIP 完整备份、TXT 压缩包一起导出/导入（原版导出的 HTML-ZIP 里的 `audio` 也能导入）。
+
+## 多语言说明
+
+- 入口：**设置 → 外观 → 语言**：跟随系统 / 简体中文 / English，切换后界面立即刷新，无需重启。
+- 源码以简体中文为源文案：`Text("…")` 等 SwiftUI 字面量由系统按 `RootView` 注入的 `.locale` 查 `en.lproj/Localizable.strings`；动态拼接与弹窗文案用 `L(_:)` / `Lf(_:_:)` 按当前语言查表。
+- 日历、热力图、统计里的日期格式也分中英文两套（如 `12月19日 周六` / `Dec 19 · Sat`）。
+- 目前未做繁体中文；用户笔记内容、欢迎示例笔记保持原文不翻译。
 
 ## 构建：Windows 写代码 → 云端出 IPA → 本地自签
 
@@ -149,9 +169,9 @@ open IdeaMemo.xcodeproj        # 选真机/模拟器运行
 
 ## 路线图
 
-1. 语音笔记（AVFoundation 录音与播放）
-2. Share Extension 接收系统分享、局域网查看
-3. SwiftData 替换 JSON 存储
-4. AI 摘要（DeepSeek API）
-5. WebDAV 增量同步（按更新时间合并）与 Android HTML-ZIP 备份兼容（本地 HTML-ZIP 导入导出已支持）
-6. 标签页分组层级 / 年份详情、日期区间筛选、统计增强（年度/月度分析）
+1. Share Extension 接收系统分享、局域网查看
+2. SwiftData 替换 JSON 存储
+3. AI 摘要（DeepSeek API）
+4. WebDAV 增量同步（按更新时间合并）与 Android HTML-ZIP 备份兼容（本地 HTML-ZIP 导入导出已支持）
+5. 标签页分组层级 / 年份详情、日期区间筛选、繁体中文
+6. 统计增强（自定义时间范围等）

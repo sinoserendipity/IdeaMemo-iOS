@@ -219,7 +219,7 @@ struct ImageViewer: View {
                     if success {
                         showToast("已保存到相册")
                     } else {
-                        showToast("保存失败：\(error?.localizedDescription ?? "未知错误")")
+                        showToast(Lf("保存失败：%@", error?.localizedDescription ?? L("未知错误")))
                     }
                 }
             }
@@ -227,10 +227,11 @@ struct ImageViewer: View {
     }
 
     private func showToast(_ text: String) {
-        toast = text
+        let message = L(text)
+        toast = message
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 2_000_000_000)
-            if toast == text {
+            if toast == message {
                 toast = nil
             }
         }

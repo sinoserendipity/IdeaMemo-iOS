@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import UIKit
+import AVFoundation
 
 /// Single source of truth for notes. Data is persisted as JSON in
 /// `Application Support/IdeaMemo/store.json`; attachment files live next to it in `attachments/`.
@@ -15,6 +16,7 @@ final class NoteStore {
     private let attachmentsDir: URL
     @ObservationIgnored private var file: StoreFile = StoreFile()
     @ObservationIgnored private var imageCache: [String: UIImage] = [:]
+    @ObservationIgnored private var audioDurationCache: [String: Int64] = [:]
 
     init() {
         let fileManager = FileManager.default
@@ -40,7 +42,7 @@ final class NoteStore {
             notes = decoded.notes
             pinnedTags = Set(decoded.pinnedTags)
         } catch {
-            lastError = "数据加载失败：\(error.localizedDescription)"
+            lastError = Lf("数据加载失败：%@", error.localizedDescription)
         }
     }
 
@@ -51,7 +53,7 @@ final class NoteStore {
             let data = try JSONEncoder().encode(file)
             try data.write(to: notesURL, options: .atomic)
         } catch {
-            lastError = "保存失败：\(error.localizedDescription)"
+            lastError = Lf("保存失败：%@", error.localizedDescription)
         }
     }
 
@@ -403,7 +405,7 @@ final class NoteStore {
             try data.write(to: url, options: .atomic)
             return Attachment(type: type, fileName: fileName)
         } catch {
-            lastError = "附件保存失败：\(error.localizedDescription)"
+            lastError = Lf("附件保存失败：%@", error.localizedDescription)
             return nil
         }
     }
@@ -416,6 +418,20 @@ final class NoteStore {
         guard let image = UIImage(contentsOfFile: attachmentURL(attachment).path) else { return nil }
         imageCache[attachment.fileName] = image
         return image
+    }
+
+    /// Duration in milliseconds of an audio attachment (cached, `0` when the file is missing).
+    func audioDuration(for attachment: Attachment) -> Int64 {
+        guard attachment.type == .audio, !attachment.fileName.isEmpty else { return 0 }
+        if let cached = audioDurationCache[attachment.fileName] {
+            return cached
+        }
+        let url = attachmentURL(attachment)
+        guard FileManager.default.fileExists(atPath: url.path) else { return 0 }
+        let player = try? AVAudioPlayer(contentsOf: url)
+        let ms = Int64((player?.duration ?? 0) * 1000)
+        audioDurationCache[attachment.fileName] = ms
+        return ms
     }
 
     // MARK: - Backup / import / export
@@ -454,7 +470,7 @@ final class NoteStore {
             persist()
             return imported
         } catch {
-            lastError = "备份文件解析失败：\(error.localizedDescription)"
+            lastError = Lf("备份文件解析失败：%@", error.localizedDescription)
             return 0
         }
     }
@@ -560,7 +576,7 @@ final class NoteStore {
         do {
             entries = try ZipArchive.extract(data)
         } catch {
-            lastError = "ZIP 解析失败：\(error.localizedDescription)"
+            lastError = Lf("ZIP 解析失败：%@", error.localizedDescription)
             return 0
         }
 

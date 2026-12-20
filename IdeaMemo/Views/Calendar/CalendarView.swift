@@ -22,9 +22,9 @@ struct CalendarView: View {
 
     private static let zhLocale = Locale(identifier: "zh_CN")
 
-    private static func makeFormatter(_ format: String) -> DateFormatter {
+    private static func makeFormatter(_ format: String, locale: String = "zh_CN") -> DateFormatter {
         let formatter = DateFormatter()
-        formatter.locale = zhLocale
+        formatter.locale = Locale(identifier: locale)
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.dateFormat = format
         return formatter
@@ -35,7 +35,13 @@ struct CalendarView: View {
     private static let headerDateFormatter = makeFormatter("M月d日")
     private static let shortWeekdayFormatter = makeFormatter("EEE")
     private static let monthTitleFormatter = makeFormatter("yyyy年M月")
-    private static let timeFormatter = makeFormatter("HH:mm")
+    private static let timeFormatter = makeFormatter("HH:mm", locale: "en_US_POSIX")
+
+    private static let enFullDateFormatter = makeFormatter("MMMM d, yyyy", locale: "en_US_POSIX")
+    private static let enWeekdayFormatter = makeFormatter("EEEE", locale: "en_US_POSIX")
+    private static let enHeaderDateFormatter = makeFormatter("MMM d", locale: "en_US_POSIX")
+    private static let enShortWeekdayFormatter = makeFormatter("EEE", locale: "en_US_POSIX")
+    private static let enMonthTitleFormatter = makeFormatter("MMMM yyyy", locale: "en_US_POSIX")
 
     private static func startOfMonth(_ date: Date) -> Date {
         let cal = Calendar.current
@@ -43,16 +49,41 @@ struct CalendarView: View {
         return cal.date(from: comps) ?? date
     }
 
-    private static func fullDateText(_ date: Date) -> String {
-        let day = fullDateFormatter.string(from: date)
-        let weekday = weekdayFormatter.string(from: date)
+    private var isEnglish: Bool {
+        switch settings.language {
+        case .en: return true
+        case .zhHans: return false
+        case .system: return Locale.preferredLanguages.first?.hasPrefix("en") == true
+        }
+    }
+
+    private var fullDateText: String {
+        if isEnglish {
+            let day = Self.enFullDateFormatter.string(from: selectedDate)
+            let weekday = Self.enWeekdayFormatter.string(from: selectedDate)
+            return "\(day) · \(weekday)"
+        }
+        let day = Self.fullDateFormatter.string(from: selectedDate)
+        let weekday = Self.weekdayFormatter.string(from: selectedDate)
         return "\(day) · \(weekday)"
     }
 
-    private static func headerDateText(_ date: Date) -> String {
-        let day = headerDateFormatter.string(from: date)
-        let weekday = shortWeekdayFormatter.string(from: date)
+    private var selectedHeaderDateText: String {
+        if isEnglish {
+            let day = Self.enHeaderDateFormatter.string(from: selectedDate)
+            let weekday = Self.enShortWeekdayFormatter.string(from: selectedDate)
+            return "\(day) · \(weekday)"
+        }
+        let day = Self.headerDateFormatter.string(from: selectedDate)
+        let weekday = Self.shortWeekdayFormatter.string(from: selectedDate)
         return "\(day) · \(weekday)"
+    }
+
+    private var monthTitleText: String {
+        if isEnglish {
+            return Self.enMonthTitleFormatter.string(from: visibleMonth)
+        }
+        return Self.monthTitleFormatter.string(from: visibleMonth)
     }
 
     // MARK: - Derived data
@@ -75,7 +106,9 @@ struct CalendarView: View {
     }
 
     private var weekdaySymbols: [String] {
-        let symbols = calendar.veryShortWeekdaySymbols
+        let symbols = isEnglish
+            ? ["S", "M", "T", "W", "T", "F", "S"]
+            : calendar.veryShortWeekdaySymbols
         return weekdayOrder.map { symbols[$0 - 1] }
     }
 
@@ -137,6 +170,9 @@ struct CalendarView: View {
             }
             .background(Theme.background.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .onDisappear {
+                AudioPlayback.shared.stop()
+            }
             .navigationDestination(for: Int64.self) { id in
                 NoteDetailView(noteId: id)
             }
@@ -174,7 +210,7 @@ struct CalendarView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("日历")
                     .font(.system(size: 22, weight: .bold))
-                Text(Self.fullDateText(selectedDate))
+                Text(fullDateText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -206,7 +242,7 @@ struct CalendarView: View {
     private var monthCard: some View {
         VStack(spacing: 8) {
             HStack(spacing: 0) {
-                Text(Self.monthTitleFormatter.string(from: visibleMonth))
+                Text(monthTitleText)
                     .font(.system(size: 16, weight: .bold))
                 Spacer()
                 Button {
@@ -336,9 +372,9 @@ struct CalendarView: View {
         let notes = selectedNotes
         return HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(Self.headerDateText(selectedDate))
+                Text(selectedHeaderDateText)
                     .font(.system(size: 15, weight: .bold))
-                Text(notes.isEmpty ? "这一天还没有笔记" : "\(notes.count) 条笔记")
+                Text(notes.isEmpty ? L("这一天还没有笔记") : Lf("%lld 条笔记", notes.count))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -366,6 +402,14 @@ struct CalendarView: View {
             }
             if !images.isEmpty {
                 imagesRow(note: note, images: images)
+            }
+            let audios = note.attachments.filter { $0.type == .audio }
+            if !audios.isEmpty {
+                VStack(spacing: 6) {
+                    ForEach(audios) { attachment in
+                        AudioPlayerCard(attachment: attachment)
+                    }
+                }
             }
         }
         .padding(12)
@@ -497,10 +541,11 @@ struct CalendarView: View {
     }
 
     private func showToast(_ text: String) {
-        toastText = text
+        let message = L(text)
+        toastText = message
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_600_000_000)
-            if toastText == text {
+            if toastText == message {
                 toastText = nil
             }
         }

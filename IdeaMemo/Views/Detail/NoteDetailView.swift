@@ -42,6 +42,9 @@ struct NoteDetailView: View {
         .navigationDestination(item: $selectedTag) { tag in
             TagNotesView(tag: tag)
         }
+        .onDisappear {
+            AudioPlayback.shared.stop()
+        }
         .confirmationDialog("移入回收站？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
             Button("移入回收站", role: .destructive) {
                 store.moveToTrash([noteId])
@@ -73,7 +76,7 @@ struct NoteDetailView: View {
                     Button {
                         store.togglePin(noteId)
                     } label: {
-                        Label(note.isPinned ? "取消置顶" : "置顶", systemImage: note.isPinned ? "pin.slash" : "pin")
+                        Label(LocalizedStringKey(note.isPinned ? "取消置顶" : "置顶"), systemImage: note.isPinned ? "pin.slash" : "pin")
                     }
                     Button {
                         showEditor = true
@@ -127,6 +130,15 @@ struct NoteDetailView: View {
                     .compactMap { store.image(for: $0) }
                 if !images.isEmpty {
                     NoteImagePager(images: images, dateText: DateText.full(note.createTime))
+                }
+
+                let audios = note.attachments.filter { $0.type == .audio }
+                if !audios.isEmpty {
+                    VStack(spacing: 8) {
+                        ForEach(audios) { attachment in
+                            AudioPlayerCard(attachment: attachment)
+                        }
+                    }
                 }
 
                 if !note.tags.isEmpty {

@@ -41,7 +41,7 @@ struct StatsView: View {
 
     private func detailRow(_ label: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(label)
+            Text(L(label))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Spacer(minLength: 12)
@@ -99,7 +99,7 @@ struct StatsView: View {
             Text(value)
                 .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(Theme.accent)
-            Text(title)
+            Text(L(title))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -187,8 +187,8 @@ struct StatsView: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 VStack(spacing: 0) {
-                    detailRow("单日最多记录", "\(m.maxDayNotes) 条笔记 / \(m.maxDayChars) 字")
-                    detailRow("笔记长度最值", "最长 \(m.maxNoteChars) 字 / 最短 \(m.minNoteChars) 字")
+                    detailRow("单日最多记录", Lf("%lld 条笔记 / %lld 字", m.maxDayNotes, m.maxDayChars))
+                    detailRow("笔记长度最值", Lf("最长 %lld 字 / 最短 %lld 字", m.maxNoteChars, m.minNoteChars))
                     detailRow("最活跃的一天", m.busiestDay)
                 }
             }
@@ -199,16 +199,16 @@ struct StatsView: View {
 
     private func yearlySection(_ s: StatisticsSnapshot) -> some View {
         let y = s.yearly
-        let monthText = y.busiestMonth > 0 ? "\(y.busiestMonth)月" : "N/A"
+        let monthText = y.busiestMonth > 0 ? Lf("%lld月", y.busiestMonth) : "N/A"
         return card {
             VStack(alignment: .leading, spacing: 12) {
                 Text("\(y.year) 年度分析")
                     .font(.system(size: 18, weight: .bold))
                 VStack(spacing: 0) {
-                    detailRow("活跃天数", "\(y.activeDays) 天")
-                    detailRow("累计记录", "\(y.totalNotes) 条笔记")
-                    detailRow("单日最多记录", "\(y.maxDayNotes) 条笔记 / \(y.maxDayChars) 字")
-                    detailRow("笔记长度最值", "最长 \(y.maxNoteChars) 字 / 最短 \(y.minNoteChars) 字")
+                    detailRow("活跃天数", Lf("%lld 天", y.activeDays))
+                    detailRow("累计记录", Lf("%lld 条笔记", y.totalNotes))
+                    detailRow("单日最多记录", Lf("%lld 条笔记 / %lld 字", y.maxDayNotes, y.maxDayChars))
+                    detailRow("笔记长度最值", Lf("最长 %lld 字 / 最短 %lld 字", y.maxNoteChars, y.minNoteChars))
                     detailRow("最高产月份", monthText)
                     detailRow("记录最多的一天", y.busiestDay)
                     detailRow("熬夜修仙记录", y.latestNoteTime)
@@ -227,7 +227,7 @@ struct StatsView: View {
 
     private func habitItem(label: String, count: Int) -> some View {
         VStack(spacing: 4) {
-            Text(label)
+            Text(L(label))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text("\(count)")

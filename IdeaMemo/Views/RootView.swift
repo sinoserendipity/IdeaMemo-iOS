@@ -50,6 +50,7 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: showLock)
+        .environment(\.locale, settings.effectiveLocale)
         .task {
             await MainActor.run {
                 if lockActive {

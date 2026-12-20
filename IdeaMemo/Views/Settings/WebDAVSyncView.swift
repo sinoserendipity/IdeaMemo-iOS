@@ -158,11 +158,11 @@ struct WebDAVSyncView: View {
         guard !isBusy, let client = prepareClient() else { return }
         isBusy = true
         isError = false
-        statusMessage = "正在测试连接…"
+        statusMessage = L("正在测试连接…")
         Task { @MainActor in
             do {
                 try await client.testConnection()
-                statusMessage = "连接成功，账号认证通过"
+                statusMessage = L("连接成功，账号认证通过")
                 isError = false
             } catch {
                 statusMessage = error.localizedDescription
@@ -176,7 +176,7 @@ struct WebDAVSyncView: View {
         guard !isBusy, let client = prepareClient() else { return }
         guard let data = store.exportBackupData() else {
             isError = true
-            statusMessage = "导出失败：无法生成备份数据"
+            statusMessage = L("导出失败：无法生成备份数据")
             return
         }
         let name = "IdeaMemo-\(WebDAVSyncView.timestamp()).json"
@@ -184,11 +184,11 @@ struct WebDAVSyncView: View {
         let kilobytes = max(1, data.count / 1024)
         isBusy = true
         isError = false
-        statusMessage = "正在上传 \(name)…"
+        statusMessage = Lf("正在上传 %@…", name)
         Task { @MainActor in
             do {
                 try await client.upload(name: name, data: data)
-                statusMessage = "备份成功：\(name)（\(count) 条笔记，约 \(kilobytes) KB）"
+                statusMessage = Lf("备份成功：%@（%lld 条笔记，约 %lld KB）", name, count, kilobytes)
                 isError = false
             } catch {
                 statusMessage = error.localizedDescription
@@ -202,17 +202,17 @@ struct WebDAVSyncView: View {
         guard !isBusy, let client = prepareClient() else { return }
         isBusy = true
         isError = false
-        statusMessage = "正在读取远程备份列表…"
+        statusMessage = L("正在读取远程备份列表…")
         Task { @MainActor in
             do {
                 let items = try await client.listBackups()
                 remoteItems = items
                 isBusy = false
                 if items.isEmpty {
-                    statusMessage = "远程目录中还没有备份文件"
+                    statusMessage = L("远程目录中还没有备份文件")
                     isError = false
                 } else {
-                    statusMessage = "找到 \(items.count) 个远程备份"
+                    statusMessage = Lf("找到 %lld 个远程备份", items.count)
                     isError = false
                     showRemoteList = true
                 }
@@ -229,16 +229,16 @@ struct WebDAVSyncView: View {
         showRemoteList = false
         isBusy = true
         isError = false
-        statusMessage = "正在下载 \(item.name)…"
+        statusMessage = Lf("正在下载 %@…", item.name)
         Task { @MainActor in
             do {
                 let data = try await client.download(href: item.href)
                 let count = store.importBackup(data: data)
                 if count > 0 {
-                    statusMessage = "已从 \(item.name) 恢复 \(count) 条笔记"
+                    statusMessage = Lf("已从 %@ 恢复 %lld 条笔记", item.name, count)
                     isError = false
                 } else {
-                    statusMessage = store.lastError ?? "备份文件为空或格式不正确"
+                    statusMessage = store.lastError ?? L("备份文件为空或格式不正确")
                     isError = true
                 }
             } catch {
@@ -253,12 +253,12 @@ struct WebDAVSyncView: View {
         guard !isBusy, let client = prepareClient() else { return }
         isBusy = true
         isError = false
-        statusMessage = "正在删除 \(item.name)…"
+        statusMessage = Lf("正在删除 %@…", item.name)
         Task { @MainActor in
             do {
                 try await client.delete(href: item.href)
                 remoteItems.removeAll { $0.href == item.href }
-                statusMessage = "已删除远程备份 \(item.name)"
+                statusMessage = Lf("已删除远程备份 %@", item.name)
                 isError = false
             } catch {
                 statusMessage = error.localizedDescription

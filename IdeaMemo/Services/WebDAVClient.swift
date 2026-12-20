@@ -20,26 +20,29 @@ enum WebDAVError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidURL:
-            return "服务器地址无效，需要以 http:// 或 https:// 开头"
+            return L("服务器地址无效，需要以 http:// 或 https:// 开头")
         case .notConfigured:
-            return "请先填写服务器地址、账号和密码"
+            return L("请先填写服务器地址、账号和密码")
         case .http(let status, let message):
             switch status {
             case 401, 403:
-                return "认证失败（HTTP \(status)），请检查账号或应用密码"
+                return Lf("认证失败（HTTP %lld），请检查账号或应用密码", status)
             case 404:
-                return "远程路径不存在（HTTP 404）"
+                return L("远程路径不存在（HTTP 404）")
             case 409:
-                return "远程父目录不存在（HTTP 409），请检查服务器地址"
+                return L("远程父目录不存在（HTTP 409），请检查服务器地址")
             case 507:
-                return "云端空间不足（HTTP 507）"
+                return L("云端空间不足（HTTP 507）")
             default:
-                return "服务器返回错误 HTTP \(status)\(message.isEmpty ? "" : "：\(message)")"
+                if message.isEmpty {
+                    return Lf("服务器返回错误 HTTP %lld", status)
+                }
+                return Lf("服务器返回错误 HTTP %lld：%@", status, message)
             }
         case .network(let message):
-            return "网络错误：\(message)"
+            return Lf("网络错误：%@", message)
         case .badResponse:
-            return "服务器响应无法解析"
+            return L("服务器响应无法解析")
         }
     }
 }

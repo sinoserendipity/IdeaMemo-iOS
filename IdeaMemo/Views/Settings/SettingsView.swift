@@ -47,7 +47,7 @@ struct SettingsView: View {
     }
 
     private var biometryIcon: String {
-        BiometricAuth.biometryName == "面容 ID" ? "faceid" : "touchid"
+        BiometricAuth.isFaceID ? "faceid" : "touchid"
     }
 
     var body: some View {
@@ -57,10 +57,19 @@ struct SettingsView: View {
                 Section("外观") {
                     Picker("主题", selection: $settings.themeMode) {
                         ForEach(ThemeMode.allCases) { mode in
-                            Text(mode.label).tag(mode)
+                            Text(LocalizedStringKey(mode.label)).tag(mode)
                         }
                     }
                     .pickerStyle(.segmented)
+
+                    Picker(selection: $settings.language) {
+                        ForEach(AppLanguage.allCases) { lang in
+                            Text(LocalizedStringKey(lang.label)).tag(lang)
+                        }
+                    } label: {
+                        Label("语言", systemImage: "globe")
+                    }
+                    .pickerStyle(.menu)
 
                     Picker("正文字号", selection: $settings.fontScale) {
                         ForEach(AppSettings.fontScaleOptions, id: \.self) { scale in
@@ -88,7 +97,7 @@ struct SettingsView: View {
                     }
                     Picker(selection: $settings.tagSortMode) {
                         ForEach(TagSortMode.allCases) { mode in
-                            Text(mode.label).tag(mode)
+                            Text(LocalizedStringKey(mode.label)).tag(mode)
                         }
                     } label: {
                         Label("标签排序方式", systemImage: "arrow.up.arrow.down")
@@ -172,9 +181,9 @@ struct SettingsView: View {
                 }
 
                 Section("关于") {
-                    LabeledContent("版本", value: "3.2.0 (iOS 移植版)")
-                    LabeledContent("数据存储", value: "仅保存在本机")
-                    Text("移植自 Android 版 IdeaMemo 的核心功能：笔记增删改查、#标签、Markdown、搜索、回收站、评论、日历、热力图、相册浏览、列表排序、WebDAV 同步、导入导出、默认标签、分享为图片、\(BiometricAuth.biometryName)锁、自动识别链接。语音笔记、AI 摘要等见 README 路线图。")
+                    LabeledContent("版本") { Text("3.2.0 (iOS 移植版)") }
+                    LabeledContent("数据存储") { Text("仅保存在本机") }
+                    Text("移植自 Android 版 IdeaMemo 的核心功能：笔记增删改查、#标签、Markdown、搜索、回收站、评论、日历、热力图、相册浏览、列表排序、WebDAV 同步、导入导出、默认标签、分享为图片、语音笔记、多语言、\(BiometricAuth.biometryName)锁、自动识别链接。AI 摘要等见 README 路线图。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -185,6 +194,9 @@ struct SettingsView: View {
                 settings.persist()
             }
             .onChange(of: settings.tagSortMode) { _, _ in
+                settings.persist()
+            }
+            .onChange(of: settings.language) { _, _ in
                 settings.persist()
             }
             .sheet(isPresented: $showDefaultTagEditor) {
@@ -200,7 +212,7 @@ struct SettingsView: View {
                 case .success:
                     showMessage("已导出")
                 case .failure(let error):
-                    showMessage("导出失败：\(error.localizedDescription)")
+                    showMessage(Lf("导出失败：%@", error.localizedDescription))
                 }
             }
             .fileImporter(
@@ -253,7 +265,7 @@ struct SettingsView: View {
     private func handleBiometricToggle(_ enable: Bool) {
         guard !isAuthenticatingBiometric else { return }
         guard BiometricAuth.isAvailable else {
-            showMessage("当前设备尚未设置\(BiometricAuth.biometryName)，请先在系统「设置」中录入后再开启。")
+            showMessage(Lf("当前设备尚未设置%@，请先在系统「设置」中录入后再开启。", BiometricAuth.biometryName))
             return
         }
         isAuthenticatingBiometric = true
@@ -321,7 +333,7 @@ struct SettingsView: View {
     private func handleImport(_ result: Result<URL, Error>) {
         switch result {
         case .failure(let error):
-            showMessage("导入失败：\(error.localizedDescription)")
+            showMessage(Lf("导入失败：%@", error.localizedDescription))
         case .success(let url):
             let scoped = url.startAccessingSecurityScopedResource()
             defer {
@@ -336,14 +348,14 @@ struct SettingsView: View {
                 if lower.hasSuffix(".json") {
                     let count = store.importBackup(data: data)
                     if count > 0 {
-                        showMessage("已从备份导入 \(count) 条笔记")
+                        showMessage(Lf("已从备份导入 %lld 条笔记", count))
                     } else {
                         showMessage(store.lastError ?? "没有可导入的笔记")
                     }
                 } else if lower.hasSuffix(".zip") {
                     let count = store.importZipBackup(data)
                     if count > 0 {
-                        showMessage("已从压缩包导入 \(count) 条笔记")
+                        showMessage(Lf("已从压缩包导入 %lld 条笔记", count))
                     } else {
                         showMessage(store.lastError ?? "压缩包中没有可导入的笔记")
                     }
@@ -356,7 +368,7 @@ struct SettingsView: View {
                         return try? Data(contentsOf: baseDir.appendingPathComponent(relative))
                     }
                     if count > 0 {
-                        showMessage("已从 HTML 导入 \(count) 条笔记")
+                        showMessage(Lf("已从 HTML 导入 %lld 条笔记", count))
                     } else {
                         showMessage(store.lastError ?? "HTML 中没有可导入的笔记")
                     }
@@ -364,19 +376,19 @@ struct SettingsView: View {
                     let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
                     let count = store.importPlainText(text, fileName: name)
                     if count > 0 {
-                        showMessage("已导入 \(count) 条笔记")
+                        showMessage(Lf("已导入 %lld 条笔记", count))
                     } else {
                         showMessage("没有解析到笔记内容")
                     }
                 }
             } catch {
-                showMessage("读取文件失败：\(error.localizedDescription)")
+                showMessage(Lf("读取文件失败：%@", error.localizedDescription))
             }
         }
     }
 
     private func showMessage(_ text: String) {
-        alertMessage = text
+        alertMessage = L(text)
         showAlert = true
     }
 }

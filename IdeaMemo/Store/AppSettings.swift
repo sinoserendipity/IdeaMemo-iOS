@@ -24,6 +24,29 @@ enum ThemeMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// In-app language preference. `system` follows the device language.
+enum AppLanguage: String, CaseIterable, Identifiable {
+    case system, zhHans, en
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .system: return "跟随系统"
+        case .zhHans: return "简体中文"
+        case .en: return "English"
+        }
+    }
+
+    var locale: Locale? {
+        switch self {
+        case .system: return nil
+        case .zhHans: return Locale(identifier: "zh-Hans")
+        case .en: return Locale(identifier: "en")
+        }
+    }
+}
+
 /// Sort order of the note list (mirrors Android `SortTime`).
 enum SortTime: String, CaseIterable, Identifiable {
     case updateTimeDesc, updateTimeAsc, createTimeDesc, createTimeAsc
@@ -77,6 +100,7 @@ final class AppSettings {
     private static let biometricLockKey = "settings.biometricLock"
     private static let sortTimeKey = "settings.sortTime"
     private static let tagSortModeKey = "settings.tagSortMode"
+    private static let languageKey = "settings.language"
     static let defaultWebDAVServer = "https://dav.jianguoyun.com/dav/"
     static let defaultWebDAVDir = "IdeaMemo"
 
@@ -93,6 +117,7 @@ final class AppSettings {
     var biometricLockEnabled: Bool
     var sortTime: SortTime
     var tagSortMode: TagSortMode
+    var language: AppLanguage
 
     init() {
         let defaults = UserDefaults.standard
@@ -109,6 +134,7 @@ final class AppSettings {
         biometricLockEnabled = defaults.bool(forKey: Self.biometricLockKey)
         sortTime = SortTime(rawValue: defaults.string(forKey: Self.sortTimeKey) ?? "") ?? .updateTimeDesc
         tagSortMode = TagSortMode(rawValue: defaults.string(forKey: Self.tagSortModeKey) ?? "") ?? .recent
+        language = AppLanguage(rawValue: defaults.string(forKey: Self.languageKey) ?? "") ?? .system
     }
 
     /// Persists the current values. Call after changing any setting.
@@ -126,6 +152,12 @@ final class AppSettings {
         defaults.set(biometricLockEnabled, forKey: Self.biometricLockKey)
         defaults.set(sortTime.rawValue, forKey: Self.sortTimeKey)
         defaults.set(tagSortMode.rawValue, forKey: Self.tagSortModeKey)
+        defaults.set(language.rawValue, forKey: Self.languageKey)
+    }
+
+    /// Locale injected into SwiftUI so `Text` literals resolve against the chosen language.
+    var effectiveLocale: Locale {
+        language.locale ?? Locale.current
     }
 
     /// Strips `#`, whitespace and leading / trailing slashes, mirroring the Android normalization.

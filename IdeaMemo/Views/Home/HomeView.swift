@@ -115,7 +115,7 @@ struct HomeView: View {
                 case .success:
                     showToast("已导出")
                 case .failure(let error):
-                    showToast("导出失败：\(error.localizedDescription)")
+                    showToast(Lf("导出失败：%@", error.localizedDescription))
                 }
             }
             .alert("批注", isPresented: commentBinding) {
@@ -474,10 +474,11 @@ struct HomeView: View {
     }
 
     private func showToast(_ text: String) {
-        toastText = text
+        let message = L(text)
+        toastText = message
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_600_000_000)
-            if toastText == text {
+            if toastText == message {
                 toastText = nil
             }
         }

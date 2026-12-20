@@ -77,7 +77,7 @@ struct StatisticsSnapshot {
     private static let weekLabel = makeFormatter("M/d")
     private static let timeLabel = makeFormatter("HH:mm")
 
-    private static let longDate: DateFormatter = {
+    private static let zhLongDate: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.calendar = Calendar(identifier: .gregorian)
@@ -85,6 +85,15 @@ struct StatisticsSnapshot {
         formatter.timeStyle = .none
         return formatter
     }()
+
+    private static let enLongDate = makeFormatter("MMMM d, yyyy")
+
+    private static func longDateText(_ date: Date) -> String {
+        if L10n.isEnglish {
+            return enLongDate.string(from: date)
+        }
+        return zhLongDate.string(from: date)
+    }
 
     private static func charCount(_ note: Note) -> Int {
         (note.title?.count ?? 0) + note.content.count
@@ -261,7 +270,7 @@ struct StatisticsSnapshot {
         // Poetic header
         let firstMillis = notes.map(\.createTime).min() ?? nowMillis
         let firstDate = Date(millis: firstMillis)
-        let firstNoteDateText = Self.longDate.string(from: firstDate)
+        let firstNoteDateText = Self.longDateText(firstDate)
         let daysPassed = max(0, Int(now.timeIntervalSince(firstDate) / 86400))
 
         self.totalNotes = totalNotes

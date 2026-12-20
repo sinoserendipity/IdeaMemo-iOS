@@ -6,7 +6,7 @@ struct LockScreenView: View {
     let onUnlock: () -> Void
 
     private var iconName: String {
-        BiometricAuth.biometryName == "面容 ID" ? "faceid" : "touchid"
+        BiometricAuth.isFaceID ? "faceid" : "touchid"
     }
 
     var body: some View {
@@ -18,7 +18,7 @@ struct LockScreenView: View {
                     .foregroundStyle(Theme.accent)
                 Text("IdeaMemo 已锁定")
                     .font(.title3.weight(.semibold))
-                Text(failed ? "验证未通过，请重试" : "使用\(BiometricAuth.biometryName)解锁查看你的笔记")
+                Text(failed ? L("验证未通过，请重试") : Lf("使用%@解锁查看你的笔记", BiometricAuth.biometryName))
                     .font(.subheadline)
                     .foregroundStyle(failed ? Color.red : Color.secondary)
                     .multilineTextAlignment(.center)

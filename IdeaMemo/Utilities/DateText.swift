@@ -34,10 +34,10 @@ enum DateText {
         let date = Date(millis: millis)
         let calendar = Calendar.current
         if calendar.isDateInToday(date) {
-            return "今天 " + timeFormatter.string(from: date)
+            return L("今天 ") + timeFormatter.string(from: date)
         }
         if calendar.isDateInYesterday(date) {
-            return "昨天 " + timeFormatter.string(from: date)
+            return L("昨天 ") + timeFormatter.string(from: date)
         }
         if calendar.component(.year, from: date) == calendar.component(.year, from: Date()) {
             return monthDayFormatter.string(from: date)

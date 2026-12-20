@@ -159,7 +159,7 @@ struct ZipArchive {
             cursor = nameStart + nameLen + extraLen + commentLen
 
             if name.hasSuffix("/") { continue }
-            if flags & 0x0001 != 0 { throw ZipError.unsupported("不支持加密的 ZIP：\(name)") }
+            if flags & 0x0001 != 0 { throw ZipError.unsupported(Lf("不支持加密的 ZIP：%@", name)) }
             guard localOffset + 30 <= bytes.count, readU32(bytes, localOffset) == 0x04034b50 else {
                 throw ZipError.invalidArchive
             }
@@ -175,11 +175,11 @@ struct ZipArchive {
                 content = raw
             case 8:
                 guard let inflated = inflate(raw, expectedSize: uncompSize) else {
-                    throw ZipError.unsupported("无法解压文件：\(name)")
+                    throw ZipError.unsupported(Lf("无法解压文件：%@", name))
                 }
                 content = inflated
             default:
-                throw ZipError.unsupported("不支持的压缩方式（\(method)）：\(name)")
+                throw ZipError.unsupported(Lf("不支持的压缩方式（%lld）：%@", Int(method), name))
             }
             result[name] = content
         }

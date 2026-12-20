@@ -14,6 +14,10 @@ struct NoteCardView: View {
         note.attachments.filter { $0.type == .image }
     }
 
+    private var audioAttachments: [Attachment] {
+        note.attachments.filter { $0.type == .audio }
+    }
+
     private var hasTitle: Bool {
         !(note.title ?? "").isEmpty
     }
@@ -54,7 +58,7 @@ struct NoteCardView: View {
                                 isExpanded.toggle()
                             }
                         } label: {
-                            Text(isExpanded ? "收起" : "全文")
+                            Text(LocalizedStringKey(isExpanded ? "收起" : "全文"))
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(Theme.accent)
                         }
@@ -74,6 +78,14 @@ struct NoteCardView: View {
                         Text("+\(imageAttachments.count - 3)")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            if !audioAttachments.isEmpty {
+                VStack(spacing: 6) {
+                    ForEach(audioAttachments.prefix(3)) { attachment in
+                        AudioPlayerCard(attachment: attachment)
                     }
                 }
             }

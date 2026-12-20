@@ -250,6 +250,6 @@ struct HeatMapView: View {
     }
 
     private func dayDescription(_ count: Int) -> String {
-        count == 0 ? "这一天没有记录" : "\(count) 条笔记"
+        count == 0 ? L("这一天没有记录") : Lf("%lld 条笔记", count)
     }
 }
