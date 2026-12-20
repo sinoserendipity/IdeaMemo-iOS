@@ -16,7 +16,7 @@
 | 评论 | ✅ | 详情页发表 / 长按删除评论 |
 | 随机漫步 | ✅ | 首页右上角骰子按钮随机打开一条旧笔记 |
 | 主题 / 字号 | ✅ | 跟随系统 / 浅色 / 深色；85% / 100% / 115% / 130% |
-| 统计 | ✅ | 笔记数、记录天数、总字数、图片数、标签数、评论数、置顶数、回收站 |
+| 统计分析 | ✅ | 设置 → 工具 → 统计与热力图：诗意头部（已记录 N 天的时光 / 始于日期 / 寄语）、总览（笔记、字数、标签、图片 + 评论/置顶/回收站）、年度热力图、最近 7 天活跃度柱状图、本月小结（活跃天数、本月记录、写下字数、单日最多记录、笔记长度最值、最活跃的一天）、年度分析（活跃天数、累计记录、单日最多记录、笔记长度最值、最高产月份、记录最多的一天、熬夜修仙记录 + 作息偏好 晨曦派/午后党/深夜党）、所有标签 Top 5 占比条 |
 | 导入导出 | ✅ | JSON 备份导出/导入；Markdown 导出（与原版格式完全一致，可互相导入）；导入 Markdown / TXT 自动按时间分段 |
 | 完整备份（HTML-ZIP） | ✅ | 导出 `IdeaMemo-html-yyyy-MM-dd.zip`：`IdeaMemo.html`（带年月/标签筛选的网页）+ `file/yyyy-MM-dd/<id>/<图片、录音>`，格式与原版完全一致；可从 ZIP 或单个 HTML 导入，图片/录音一并还原 |
 | 导出 TXT | ✅ | 导出 `IdeaMemo-txt-yyyy-MM-dd.zip`：每篇笔记一个 `.txt`（首行 `yyyy/MM/dd HH:mm`，可选 `Title:` 行）+ 图片目录，与原版目录结构一致；导入 ZIP 时也能识别其中的 TXT |
@@ -53,7 +53,8 @@ IdeaMemo-iOS/
   ├─ Models/
   │  ├─ Models.swift              # Note / NoteComment / Attachment / TagSummary / BackupFile
   │  ├─ TagParser.swift           # 标签解析、重命名、删除（对齐 Android TopicUtils）
-  │  └─ DayLevel.swift            # 单日活跃等级（日历圆点 / 热力图色块共用）
+  │  ├─ DayLevel.swift            # 单日活跃等级（日历圆点 / 热力图色块共用）
+  │  └─ Statistics.swift          # 统计分析聚合（总览 / 7 天 / 月度 / 年度 / 作息 / 标签分布）
   ├─ Store/
   │  ├─ NoteStore.swift           # 唯一数据源：JSON 持久化、CRUD、备份、导入导出、按日统计
   │  └─ AppSettings.swift         # 主题 / 字号 / 搜索历史 / 默认标签 / 自动链接 / 应用锁 / 排序 / 标签排序
