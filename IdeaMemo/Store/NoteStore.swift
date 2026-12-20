@@ -426,4 +426,149 @@ final class NoteStore {
         }
         return output
     }
+
+    // MARK: - Full archive backup (HTML-ZIP / TXT-ZIP)
+
+    func attachmentData(_ attachment: Attachment) -> Data? {
+        guard !attachment.fileName.isEmpty else { return nil }
+        return try? Data(contentsOf: attachmentURL(attachment))
+    }
+
+    /// Android-compatible full backup: `IdeaMemo.html` plus
+    /// `file/yyyy-MM-dd/<noteId>/<file>` entries for images and audio.
+    func exportHTMLZip() -> Data? {
+        let ordered = activeNotes.sorted { $0.createTime > $1.createTime }
+        let html = HTMLBackup.html(notes: ordered)
+        var writer = ZipArchive.Writer()
+        writer.add(path: "IdeaMemo.html", data: Data(html.utf8))
+        for note in ordered {
+            for attachment in note.attachments where attachment.type == .image || attachment.type == .audio {
+                guard let data = attachmentData(attachment) else { continue }
+                let path = HTMLBackup.attachmentPath(note: note, attachment: attachment)
+                writer.add(path: path, data: data, compress: false)
+            }
+        }
+        return writer.finalize()
+    }
+
+    /// TXT export tree (one `.txt` per note plus image/audio files), packaged as a ZIP.
+    func exportTXTZip() -> Data? {
+        let ordered = activeNotes.sorted { $0.createTime > $1.createTime }
+        var writer = ZipArchive.Writer()
+        var usedNames: [String: Int] = [:]
+        for note in ordered {
+            var base = HTMLBackup.txtFileBaseName(for: note)
+            let key = base.lowercased()
+            if let seen = usedNames[key] {
+                usedNames[key] = seen + 1
+                base = "\(base)_\(seen)"
+            } else {
+                usedNames[key] = 1
+            }
+            let path = "IdeaMemo/\(base)_\(note.createTime).txt"
+            writer.add(path: path, data: Data(HTMLBackup.txtContent(for: note).utf8))
+            for attachment in note.attachments where attachment.type == .image || attachment.type == .audio {
+                guard let data = attachmentData(attachment) else { continue }
+                let mediaPath = "IdeaMemo/" + HTMLBackup.attachmentPath(note: note, attachment: attachment)
+                writer.add(path: mediaPath, data: data, compress: false)
+            }
+        }
+        return writer.finalize()
+    }
+
+    /// Imports a ZIP produced by `exportHTMLZip()` / `exportTXTZip()` or the Android app.
+    /// Detects an HTML backup first, then falls back to per-file TXT / Markdown entries.
+    func importZipBackup(_ data: Data) -> Int {
+        let entries: [String: Data]
+        do {
+            entries = try ZipArchive.extract(data)
+        } catch {
+            lastError = "ZIP 解析失败：\(error.localizedDescription)"
+            return 0
+        }
+
+        if let htmlKey = entries.keys
+            .filter({ let lower = $0.lowercased(); return lower.hasSuffix(".html") || lower.hasSuffix(".htm") })
+            .sorted()
+            .first,
+           let htmlData = entries[htmlKey] {
+            let html = String(data: htmlData, encoding: .utf8) ?? String(decoding: htmlData, as: UTF8.self)
+            let baseDir = (htmlKey as NSString).deletingLastPathComponent
+            let count = importHTML(html: html) { src in
+                let normalized = HTMLBackup.normalizeRelativePath(src, relativeTo: baseDir)
+                return entries[normalized]
+            }
+            if count == 0 { lastError = "HTML 备份中没有可导入的笔记" }
+            return count
+        }
+
+        let textKeys = entries.keys
+            .filter { key in
+                let lower = key.lowercased()
+                return lower.hasSuffix(".txt") || lower.hasSuffix(".md") || lower.hasSuffix(".markdown")
+            }
+            .sorted()
+        guard !textKeys.isEmpty else {
+            lastError = "ZIP 中没有找到 HTML 或 TXT 笔记文件"
+            return 0
+        }
+        var total = 0
+        for key in textKeys {
+            guard let textData = entries[key] else { continue }
+            let text = String(data: textData, encoding: .utf8) ?? String(decoding: textData, as: UTF8.self)
+            total += importPlainText(text, fileName: (key as NSString).lastPathComponent)
+        }
+        if total == 0 { lastError = "没有解析到笔记内容" }
+        return total
+    }
+
+    /// Imports a standalone `.html` backup. `loadFile` resolves an `img` / `audio` `src`
+    /// relative to the HTML file and returns its bytes (or `nil` when missing).
+    func importHTMLBackupText(_ html: String, loadFile: (String) -> Data?) -> Int {
+        let count = importHTML(html: html, loadFile: loadFile)
+        if count == 0 { lastError = "HTML 中没有可导入的笔记" }
+        return count
+    }
+
+    private func importHTML(html: String, loadFile: (String) -> Data?) -> Int {
+        let parsed = HTMLBackup.parse(html: html)
+        guard !parsed.isEmpty else { return 0 }
+        var count = 0
+        for item in parsed {
+            var attachments: [Attachment] = []
+            for itemFile in item.files {
+                guard let bytes = loadFile(itemFile.src), !bytes.isEmpty else { continue }
+                let fallbackExt = itemFile.kind == .image ? "jpg" : "m4a"
+                let ext = HTMLBackup.fileExtension(itemFile.src, fallback: fallbackExt)
+                if let saved = saveAttachmentData(bytes, type: itemFile.kind, ext: ext) {
+                    var attachment = saved
+                    if itemFile.kind == .audio {
+                        let original = (itemFile.src as NSString).lastPathComponent
+                        attachment.description = original.isEmpty ? attachment.fileName : original
+                    }
+                    attachments.append(attachment)
+                }
+            }
+            var tags = TagParser.tags(in: item.content)
+            for tag in item.tags where !tags.contains(tag) {
+                tags.append(tag)
+            }
+            let note = Note(
+                id: file.nextId,
+                title: item.title,
+                content: item.content,
+                tags: tags,
+                createTime: item.createTime,
+                updateTime: item.createTime,
+                attachments: attachments
+            )
+            file.nextId += 1
+            notes.insert(note, at: 0)
+            count += 1
+        }
+        if count > 0 {
+            persist()
+        }
+        return count
+    }
 }

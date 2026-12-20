@@ -1,9 +1,9 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Minimal `FileDocument` wrapper used for both the JSON backup and the Markdown export.
+/// Minimal `FileDocument` wrapper used for JSON / Markdown / HTML-ZIP / TXT-ZIP exports.
 struct ExportFile: FileDocument {
-    static var readableContentTypes: [UTType] { [.json, .plainText, .text] }
+    static var readableContentTypes: [UTType] { [.json, .plainText, .text, .zip, .html] }
 
     var data: Data
 
@@ -112,9 +112,14 @@ struct SettingsView: View {
                         Label("WebDAV 同步", systemImage: "arrow.triangle.2.circlepath.icloud")
                     }
                     Button {
-                        exportBackup()
+                        exportHTMLZip()
                     } label: {
-                        Label("导出备份（JSON）", systemImage: "square.and.arrow.up")
+                        Label("导出完整备份（ZIP，含图片）", systemImage: "shippingbox")
+                    }
+                    Button {
+                        exportTXTZip()
+                    } label: {
+                        Label("导出 TXT（ZIP，含图片）", systemImage: "doc.zipper")
                     }
                     Button {
                         exportMarkdown()
@@ -122,9 +127,14 @@ struct SettingsView: View {
                         Label("导出 Markdown", systemImage: "doc.text")
                     }
                     Button {
+                        exportBackup()
+                    } label: {
+                        Label("导出备份（JSON）", systemImage: "square.and.arrow.up")
+                    }
+                    Button {
                         showImporter = true
                     } label: {
-                        Label("导入（备份 / Markdown / TXT）", systemImage: "square.and.arrow.down")
+                        Label("导入（备份 / Markdown / TXT / HTML-ZIP）", systemImage: "square.and.arrow.down")
                     }
                 }
 
@@ -179,7 +189,7 @@ struct SettingsView: View {
             }
             .fileImporter(
                 isPresented: $showImporter,
-                allowedContentTypes: [.json, .plainText, .text, markdownType]
+                allowedContentTypes: [.json, .plainText, .text, markdownType, .zip, .html]
             ) { result in
                 handleImport(result)
             }
@@ -256,6 +266,28 @@ struct SettingsView: View {
         showExporter = true
     }
 
+    private func exportHTMLZip() {
+        guard let data = store.exportHTMLZip() else {
+            showMessage("导出失败：无法生成完整备份")
+            return
+        }
+        exportFile = ExportFile(data: data)
+        exportType = .zip
+        exportName = "IdeaMemo-html-\(DateText.day(Date.nowMillis))"
+        showExporter = true
+    }
+
+    private func exportTXTZip() {
+        guard let data = store.exportTXTZip() else {
+            showMessage("导出失败：无法生成 TXT 压缩包")
+            return
+        }
+        exportFile = ExportFile(data: data)
+        exportType = .zip
+        exportName = "IdeaMemo-txt-\(DateText.day(Date.nowMillis))"
+        showExporter = true
+    }
+
     private func exportMarkdown() {
         let markdown = store.exportMarkdown()
         guard let data = markdown.data(using: .utf8) else {
@@ -284,12 +316,33 @@ struct SettingsView: View {
             do {
                 let data = try Data(contentsOf: url)
                 let name = url.lastPathComponent
-                if name.lowercased().hasSuffix(".json") {
+                let lower = name.lowercased()
+                if lower.hasSuffix(".json") {
                     let count = store.importBackup(data: data)
                     if count > 0 {
                         showMessage("已从备份导入 \(count) 条笔记")
                     } else {
                         showMessage(store.lastError ?? "没有可导入的笔记")
+                    }
+                } else if lower.hasSuffix(".zip") {
+                    let count = store.importZipBackup(data)
+                    if count > 0 {
+                        showMessage("已从压缩包导入 \(count) 条笔记")
+                    } else {
+                        showMessage(store.lastError ?? "压缩包中没有可导入的笔记")
+                    }
+                } else if lower.hasSuffix(".html") || lower.hasSuffix(".htm") {
+                    let html = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+                    let baseDir = url.deletingLastPathComponent()
+                    let count = store.importHTMLBackupText(html) { src in
+                        let relative = HTMLBackup.normalizeRelativePath(src, relativeTo: "")
+                        guard !relative.isEmpty else { return nil }
+                        return try? Data(contentsOf: baseDir.appendingPathComponent(relative))
+                    }
+                    if count > 0 {
+                        showMessage("已从 HTML 导入 \(count) 条笔记")
+                    } else {
+                        showMessage(store.lastError ?? "HTML 中没有可导入的笔记")
                     }
                 } else {
                     let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)

@@ -18,6 +18,8 @@
 | 主题 / 字号 | ✅ | 跟随系统 / 浅色 / 深色；85% / 100% / 115% / 130% |
 | 统计 | ✅ | 笔记数、记录天数、总字数、图片数、标签数、评论数、置顶数、回收站 |
 | 导入导出 | ✅ | JSON 备份导出/导入；Markdown 导出（与原版格式完全一致，可互相导入）；导入 Markdown / TXT 自动按时间分段 |
+| 完整备份（HTML-ZIP） | ✅ | 导出 `IdeaMemo-html-yyyy-MM-dd.zip`：`IdeaMemo.html`（带年月/标签筛选的网页）+ `file/yyyy-MM-dd/<id>/<图片、录音>`，格式与原版完全一致；可从 ZIP 或单个 HTML 导入，图片/录音一并还原 |
+| 导出 TXT | ✅ | 导出 `IdeaMemo-txt-yyyy-MM-dd.zip`：每篇笔记一个 `.txt`（首行 `yyyy/MM/dd HH:mm`，可选 `Title:` 行）+ 图片目录，与原版目录结构一致；导入 ZIP 时也能识别其中的 TXT |
 | WebDAV 同步 | ✅ | 测试连接 / 备份到 WebDAV / 从远端备份列表恢复 / 删除远端备份；默认坚果云地址，远程目录默认 `IdeaMemo` |
 | 默认标签 | ✅ | 设置里可指定默认标签（支持多级如 `inbox/work`）；新建笔记正文未写任何 `#标签` 时自动加在开头，已有标签则不干预 |
 | 自动识别链接 | ✅ | 默认开启，可关闭；正文中的网址、邮箱、电话号码自动变成可点击链接 |
@@ -50,7 +52,9 @@ IdeaMemo-iOS/
    ├─ Utilities/
    │  ├─ DateText.swift            # 时间格式化（含原版 Markdown 头的 yyyy/MM/dd HH:mm）
    │  ├─ MarkdownParser.swift      # 块级 Markdown 解析 + 行内渲染 + 自动识别链接
-   │  └─ ImportParser.swift        # Markdown / TXT 导入规则（对齐 Android BackUp）
+   │  ├─ ImportParser.swift        # Markdown / TXT 导入规则（对齐 Android BackUp）
+   │  ├─ ZipArchive.swift          # 零依赖 ZIP 读写（stored/deflate、CRC32、Compression 框架）
+   │  └─ HTMLBackup.swift          # HTML 备份生成/解析、TXT 导出格式（对齐 Android BackUp）
    ├─ Theme/Theme.swift            # 语义色板（自动适配深浅色）
    ├─ Services/
    │  ├─ WebDAVClient.swift        # WebDAV 客户端（Basic 认证 + PROPFIND/MKCOL/PUT/GET/DELETE）
@@ -75,6 +79,13 @@ tools/make_icon.py                 # 用 Pillow 重新生成 AppIcon.png
 - 恢复：`PROPFIND Depth:1` 列出远端 `.json` 备份（按名称倒序），点选后下载并**合并**导入本机（不覆盖已有笔记），左滑可删除远端备份。
 - 仅支持 Basic 认证（坚果云、Nextcloud/ownCloud 应用密码、群晖等均可）；两台 iOS 设备之间可通过同一个 WebDAV 目录互相备份/恢复。Android 版的 WebDAV 备份是 HTML-ZIP 格式，iOS 版暂不解析该格式，跨平台迁移请用 Markdown 导出/导入。
 - WebDAV 密码按原版做法保存在本机 `UserDefaults`，未写入系统钥匙串。
+
+### 备份与导出格式说明
+
+- **完整备份（HTML-ZIP）**：设置 → 数据 → 导出完整备份。ZIP 内 `IdeaMemo.html` 每个 `.memo` 含 `data-date`（yyyy-MM）、`data-tags`（`#标签`）、`.time`、`.title`、`.content`（每行一个 `<p>`）、`.files`（`img` / `audio`），附件位于 `file/yyyy-MM-dd/<noteId>/<文件名>`。网页自带年月/标签筛选。导入时同时支持该 ZIP 和单独的 HTML 文件；Android 版导出的同名 ZIP 也可直接导入。
+- **TXT（ZIP）**：每篇笔记一个 `IdeaMemo/<标题或摘要>_<createTime>.txt`（首行 `yyyy/MM/dd HH:mm`，可选 `Title:` 行，后接正文），图片/录音在 `IdeaMemo/file/...`。导入 ZIP 时会识别其中的 `.txt` / `.md` 文件。
+- **JSON 备份**：仅 iOS 端之间快速备份（不含图片二进制）；需要连图片一起迁移请用 HTML-ZIP。
+- **Markdown 导出**：单个 `.md` 文件，与 Android 版导出格式一致。
 
 数据目录（App 沙盒内）：
 
@@ -128,10 +139,9 @@ open IdeaMemo.xcodeproj        # 选真机/模拟器运行
 
 ## 路线图
 
-1. 本地 ZIP 完整备份（含图片二进制）+ 导出 TXT / HTML + 导入 HTML 备份
-2. 相册瀑布流 + 日历热力图 + 标签排序
-3. 语音笔记（AVFoundation 录音与播放）
-4. Share Extension 接收系统分享、局域网查看
-5. SwiftData 替换 JSON 存储
-6. AI 摘要（DeepSeek API）
-7. WebDAV 增量同步（按更新时间合并）与 Android HTML-ZIP 备份兼容
+1. 相册瀑布流 + 日历热力图 + 标签排序
+2. 语音笔记（AVFoundation 录音与播放）
+3. Share Extension 接收系统分享、局域网查看
+4. SwiftData 替换 JSON 存储
+5. AI 摘要（DeepSeek API）
+6. WebDAV 增量同步（按更新时间合并）与 Android HTML-ZIP 备份兼容（本地 HTML-ZIP 导入导出已支持）
