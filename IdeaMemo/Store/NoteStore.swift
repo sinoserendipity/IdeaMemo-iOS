@@ -114,6 +114,77 @@ final class NoteStore {
         }
     }
 
+    /// Pinned notes first, then ordered by the user-selected `SortTime`
+    /// (same as Android: stable sort by `isCollected`, then the SQL sort order).
+    func sortedActiveNotes(by sort: SortTime) -> [Note] {
+        let active = activeNotes
+        let sorted: [Note]
+        switch sort {
+        case .updateTimeDesc:
+            sorted = active.sorted { $0.updateTime > $1.updateTime }
+        case .updateTimeAsc:
+            sorted = active.sorted { $0.updateTime < $1.updateTime }
+        case .createTimeDesc:
+            sorted = active.sorted { $0.createTime > $1.createTime }
+        case .createTimeAsc:
+            sorted = active.sorted { $0.createTime < $1.createTime }
+        }
+        // Stable partition: pinned notes keep the chosen order among themselves.
+        let pinned = sorted.filter { $0.isPinned }
+        let others = sorted.filter { !$0.isPinned }
+        return pinned + others
+    }
+
+    /// Active notes created on a given calendar day, newest first (mirrors Android `getNoteShowOnDate`).
+    func notes(on day: Date) -> [Note] {
+        let calendar = Calendar.current
+        return activeNotes
+            .filter { calendar.isDate(Date(millis: $0.createTime), inSameDayAs: day) }
+            .sorted { $0.createTime > $1.createTime }
+    }
+
+    /// Number of active notes per calendar day (start of day). Android buckets by `updateTime`
+    /// when the list is sorted by update time, otherwise by `createTime`.
+    func dayCounts(useUpdateTime: Bool) -> [Date: Int] {
+        let calendar = Calendar.current
+        var counts: [Date: Int] = [:]
+        for note in activeNotes {
+            let millis = useUpdateTime ? note.updateTime : note.createTime
+            let day = calendar.startOfDay(for: Date(millis: millis))
+            counts[day, default: 0] += 1
+        }
+        return counts
+    }
+
+    /// First image attachment per calendar day, used as the calendar day thumbnail.
+    func firstImageByDay(useUpdateTime: Bool) -> [Date: Attachment] {
+        let calendar = Calendar.current
+        let ordered = activeNotes.sorted { $0.createTime > $1.createTime }
+        var result: [Date: Attachment] = [:]
+        for note in ordered {
+            let millis = useUpdateTime ? note.updateTime : note.createTime
+            let day = calendar.startOfDay(for: Date(millis: millis))
+            if result[day] != nil { continue }
+            if let image = note.attachments.first(where: { $0.type == .image && !$0.fileName.isEmpty }) {
+                result[day] = image
+            }
+        }
+        return result
+    }
+
+    /// Tags ordered by most recent use (first appearance while scanning notes by `updateTime` desc).
+    func recentTagOrder() -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        let ordered = activeNotes.sorted { $0.updateTime > $1.updateTime }
+        for note in ordered {
+            for tag in note.tags where seen.insert(tag).inserted {
+                result.append(tag)
+            }
+        }
+        return result
+    }
+
     func note(id: Int64) -> Note? {
         notes.first { $0.id == id }
     }

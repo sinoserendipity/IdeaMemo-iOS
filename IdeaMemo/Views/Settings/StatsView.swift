@@ -38,17 +38,23 @@ struct StatsView: View {
 
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: columns, spacing: 12) {
-                statCard(icon: "note.text", title: "笔记总数", value: "\(activeNotes.count)")
-                statCard(icon: "calendar", title: "记录天数", value: "\(recordedDays)")
-                statCard(icon: "character.cursor.ibeam", title: "总字数", value: "\(totalWords)")
-                statCard(icon: "photo", title: "图片数", value: "\(imageCount)")
-                statCard(icon: "number", title: "标签数", value: "\(tagCount)")
-                statCard(icon: "bubble.right", title: "评论数", value: "\(commentCount)")
-                statCard(icon: "pin", title: "置顶笔记", value: "\(pinnedCount)")
-                statCard(icon: "trash", title: "回收站", value: "\(store.trashedNotes.count)")
+            VStack(spacing: 16) {
+                HeatMapView()
+                    .padding(.horizontal, 16)
+                    .padding(.top, 16)
+                LazyVGrid(columns: columns, spacing: 12) {
+                    statCard(icon: "note.text", title: "笔记总数", value: "\(activeNotes.count)")
+                    statCard(icon: "calendar", title: "记录天数", value: "\(recordedDays)")
+                    statCard(icon: "character.cursor.ibeam", title: "总字数", value: "\(totalWords)")
+                    statCard(icon: "photo", title: "图片数", value: "\(imageCount)")
+                    statCard(icon: "number", title: "标签数", value: "\(tagCount)")
+                    statCard(icon: "bubble.right", title: "评论数", value: "\(commentCount)")
+                    statCard(icon: "pin", title: "置顶笔记", value: "\(pinnedCount)")
+                    statCard(icon: "trash", title: "回收站", value: "\(store.trashedNotes.count)")
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
             }
-            .padding(16)
         }
         .background(Theme.background.ignoresSafeArea())
         .navigationTitle("统计")

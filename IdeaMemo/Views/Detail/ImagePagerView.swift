@@ -3,11 +3,32 @@ import Photos
 import UIKit
 
 /// Identifies a full-screen image viewer presentation.
+/// `dates` holds one caption per image (note viewers repeat the note date, the gallery passes
+/// each picture's own timestamp).
 struct ImageViewerTarget: Identifiable {
     let id = UUID()
     let images: [UIImage]
     let startIndex: Int
-    let dateText: String
+    let dates: [String]
+
+    init(images: [UIImage], startIndex: Int, dateText: String) {
+        self.images = images
+        self.startIndex = startIndex
+        self.dates = Array(repeating: dateText, count: images.count)
+    }
+
+    init(images: [UIImage], startIndex: Int, dates: [String]) {
+        self.images = images
+        self.startIndex = startIndex
+        self.dates = dates
+    }
+
+    func dateText(at index: Int) -> String {
+        if index >= 0 && index < dates.count {
+            return dates[index]
+        }
+        return dates.first ?? ""
+    }
 }
 
 /// Inline image carousel for the note detail page: the container height follows the first
@@ -130,7 +151,7 @@ struct ImageViewer: View {
                 Spacer()
 
                 HStack {
-                    Text(target.dateText)
+                    Text(target.dateText(at: index))
                         .font(.footnote)
                         .foregroundStyle(.white.opacity(0.9))
                     Spacer()

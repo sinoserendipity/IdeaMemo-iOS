@@ -24,6 +24,8 @@ struct RootView: View {
                     .tabItem { Label("笔记", systemImage: "note.text") }
                 TagsView()
                     .tabItem { Label("标签", systemImage: "number") }
+                CalendarView()
+                    .tabItem { Label("日历", systemImage: "calendar") }
                 SettingsView()
                     .tabItem { Label("设置", systemImage: "gearshape") }
             }

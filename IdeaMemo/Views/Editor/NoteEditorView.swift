@@ -35,9 +35,28 @@ struct NoteEditorView: View {
     }
 
     /// Existing tags not yet used in this note, offered as quick-insert chips.
+    /// Order follows the "标签排序方式" setting: recently used first, or Chinese pinyin order.
     private var insertableTags: [String] {
         let used = Set(liveTags)
-        return Array(store.allTags().map(\.tag).filter { !used.contains($0) }.prefix(20))
+        let summaries = store.allTags()
+        let known = Set(summaries.map(\.tag))
+        let ordered: [String]
+        switch settings.tagSortMode {
+        case .recent:
+            let recent = store.recentTagOrder().filter { known.contains($0) }
+            let recentSet = Set(recent)
+            var list = recent
+            for summary in summaries where !recentSet.contains(summary.tag) {
+                list.append(summary.tag)
+            }
+            ordered = list
+        case .pinyin:
+            let locale = Locale(identifier: "zh_CN")
+            ordered = summaries.map(\.tag).sorted { lhs, rhs in
+                lhs.compare(rhs, options: [.caseInsensitive], range: nil, locale: locale) == .orderedAscending
+            }
+        }
+        return Array(ordered.filter { !used.contains($0) }.prefix(20))
     }
 
     var body: some View {

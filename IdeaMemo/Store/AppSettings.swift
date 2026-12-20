@@ -24,6 +24,42 @@ enum ThemeMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// Sort order of the note list (mirrors Android `SortTime`).
+enum SortTime: String, CaseIterable, Identifiable {
+    case updateTimeDesc, updateTimeAsc, createTimeDesc, createTimeAsc
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .updateTimeDesc: return "更新时间倒序"
+        case .updateTimeAsc: return "更新时间正序"
+        case .createTimeDesc: return "创建时间倒序"
+        case .createTimeAsc: return "创建时间正序"
+        }
+    }
+
+    /// Whether heatmap / calendar activity is bucketed by `updateTime` (Android does this
+    /// when the list is sorted by update time).
+    var usesUpdateTime: Bool {
+        self == .updateTimeDesc || self == .updateTimeAsc
+    }
+}
+
+/// Order of tags offered when adding tags (mirrors Android `TagSortMode`).
+enum TagSortMode: String, CaseIterable, Identifiable {
+    case recent, pinyin
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .recent: return "最近使用"
+        case .pinyin: return "拼音排序"
+        }
+    }
+}
+
 /// App-wide preferences persisted in `UserDefaults`.
 @Observable
 final class AppSettings {
@@ -39,6 +75,8 @@ final class AppSettings {
     private static let defaultTagKey = "settings.defaultTag"
     private static let autoLinkKey = "settings.autoLink"
     private static let biometricLockKey = "settings.biometricLock"
+    private static let sortTimeKey = "settings.sortTime"
+    private static let tagSortModeKey = "settings.tagSortMode"
     static let defaultWebDAVServer = "https://dav.jianguoyun.com/dav/"
     static let defaultWebDAVDir = "IdeaMemo"
 
@@ -53,6 +91,8 @@ final class AppSettings {
     var defaultTag: String
     var autoLinkEnabled: Bool
     var biometricLockEnabled: Bool
+    var sortTime: SortTime
+    var tagSortMode: TagSortMode
 
     init() {
         let defaults = UserDefaults.standard
@@ -67,6 +107,8 @@ final class AppSettings {
         defaultTag = Self.normalizeTag(defaults.string(forKey: Self.defaultTagKey) ?? "")
         autoLinkEnabled = defaults.object(forKey: Self.autoLinkKey) as? Bool ?? true
         biometricLockEnabled = defaults.bool(forKey: Self.biometricLockKey)
+        sortTime = SortTime(rawValue: defaults.string(forKey: Self.sortTimeKey) ?? "") ?? .updateTimeDesc
+        tagSortMode = TagSortMode(rawValue: defaults.string(forKey: Self.tagSortModeKey) ?? "") ?? .recent
     }
 
     /// Persists the current values. Call after changing any setting.
@@ -82,6 +124,8 @@ final class AppSettings {
         defaults.set(defaultTag, forKey: Self.defaultTagKey)
         defaults.set(autoLinkEnabled, forKey: Self.autoLinkKey)
         defaults.set(biometricLockEnabled, forKey: Self.biometricLockKey)
+        defaults.set(sortTime.rawValue, forKey: Self.sortTimeKey)
+        defaults.set(tagSortMode.rawValue, forKey: Self.tagSortModeKey)
     }
 
     /// Strips `#`, whitespace and leading / trailing slashes, mirroring the Android normalization.

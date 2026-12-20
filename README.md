@@ -28,11 +28,15 @@
 | 详情页体验 | ✅ | 图片横向轮播（`1 / N` 角标）、点击全屏查看器（左右翻页、日期、保存到相册）、正文可长按选中复制、正文内 `#标签` 与标签 chip 可点击跳转对应笔记列表 |
 | 卡片与长按菜单 | ✅ | 超过 200 字显示「全文 / 收起」；标签 chip 可点；显示「更新于 …」；长按卡片弹出菜单：批注、复制、分享为图片、导出单篇 Markdown、移入回收站 |
 | 编辑页增强 | ✅ | 已有标签横向快捷插入（去重、最多 20 个）、实时字数统计、拍照添加图片（首次使用会请求相机权限） |
+| 日历 Tab | ✅ | 底部第三个 Tab「日历」：月历卡片（上/下月切换、今天按钮、选中/今天样式、有笔记的日期显示圆点、当天有图时显示首图缩略图）、选中日期标题与条数、当日笔记卡片（时间、标题、摘要、图片缩略图点击全屏查看）、长按菜单（复制 / 分享为图片 / 移入回收站）、点击进入详情 |
+| 年度热力图 | ✅ | 设置 → 统计与热力图：GitHub 风格近 12 个月热力图（等级阈值与原版一致：1-2 / 3-4 / 5-7 / 8+ 条），横向滑动自动定位到最近日期，点格子显示该日日期与条数，底部「少 … 多」图例 |
+| 相册浏览 | ✅ | 设置 → 工具 → 相册浏览：全部笔记图片按 `yyyy-MM` 倒序分组，双列瀑布流（按图片比例自适应高度），点击进入全屏查看器（左右翻页、每张图各自的时间、保存到相册） |
+| 排序菜单 | ✅ | 首页右上角排序菜单：更新时间倒序/正序、创建时间倒序/正序（置顶笔记始终在前，顺序持久化）；设置 → 记录 → 标签排序方式：最近使用 / 拼音排序，决定编辑页快捷标签顺序 |
 | 应用图标 | ✅ | 1024×1024 不透明 PNG（`tools/make_icon.py` 可重新生成） |
 
 ### 暂未移植（见路线图）
 
-- 语音笔记（录音/播放）、相册瀑布流、日历热力图
+- 语音笔记（录音/播放）
 - 系统分享接收（Share Extension）、局域网查看（原版内嵌 Ktor 服务端）
 - 悬浮速记球（iOS 系统限制，无同类能力，可用 Widget / 快捷指令替代）
 - AI 摘要（DeepSeek）
@@ -46,12 +50,13 @@ IdeaMemo-iOS/
 ├─ .github/workflows/build-unsigned-ipa.yml
 └─ IdeaMemo/
    ├─ IdeaMemoApp.swift            # @main 入口，注入 NoteStore / AppSettings
-   ├─ Models/
-   │  ├─ Models.swift              # Note / NoteComment / Attachment / TagSummary / BackupFile
-   │  └─ TagParser.swift           # 标签解析、重命名、删除（对齐 Android TopicUtils）
-   ├─ Store/
-   │  ├─ NoteStore.swift           # 唯一数据源：JSON 持久化、CRUD、备份、导入导出
-   │  └─ AppSettings.swift         # 主题 / 字号 / 搜索历史 / 默认标签 / 自动链接 / 应用锁（UserDefaults）
+  ├─ Models/
+  │  ├─ Models.swift              # Note / NoteComment / Attachment / TagSummary / BackupFile
+  │  ├─ TagParser.swift           # 标签解析、重命名、删除（对齐 Android TopicUtils）
+  │  └─ DayLevel.swift            # 单日活跃等级（日历圆点 / 热力图色块共用）
+  ├─ Store/
+  │  ├─ NoteStore.swift           # 唯一数据源：JSON 持久化、CRUD、备份、导入导出、按日统计
+  │  └─ AppSettings.swift         # 主题 / 字号 / 搜索历史 / 默认标签 / 自动链接 / 应用锁 / 排序 / 标签排序
    ├─ Utilities/
    │  ├─ DateText.swift            # 时间格式化（含原版 Markdown 头的 yyyy/MM/dd HH:mm）
    │  ├─ MarkdownParser.swift      # 块级 Markdown 解析 + 行内渲染 + 自动识别链接
@@ -63,13 +68,14 @@ IdeaMemo-iOS/
    │  ├─ WebDAVClient.swift        # WebDAV 客户端（Basic 认证 + PROPFIND/MKCOL/PUT/GET/DELETE）
    │  └─ BiometricAuth.swift       # LocalAuthentication 封装（面容 ID / 触控 ID）
    ├─ Views/
-   │  ├─ RootView.swift            # TabView：笔记 / 标签 / 设置 + 应用锁门禁
-   │  ├─ LockScreenView.swift      # 锁定界面
-  │  ├─ Home/                     # HomeView（搜索、标签筛选、多选、长按菜单）、NoteCardView
+  │  ├─ RootView.swift            # TabView：笔记 / 标签 / 日历 / 设置 + 应用锁门禁
+  │  ├─ LockScreenView.swift      # 锁定界面
+  │  ├─ Home/                     # HomeView（搜索、标签筛选、多选、长按菜单、排序菜单）、NoteCardView
   │  ├─ Editor/NoteEditorView.swift  # 编辑页（标签快捷插入、字数、相册选图、拍照）
   │  ├─ Detail/                   # NoteDetailView、MarkdownView、ImagePagerView（轮播/全屏查看/存图）、ShareCardView（分享为图片）
+  │  ├─ Calendar/CalendarView.swift  # 日历 Tab（月历 + 当日笔记）
   │  ├─ Tags/                     # TagsView、TagNotesView
-  │  ├─ Settings/                 # SettingsView、WebDAVSyncView、TrashView、StatsView
+  │  ├─ Settings/                 # SettingsView、WebDAVSyncView、TrashView、StatsView、HeatMapView（热力图）、GalleryView（相册瀑布流）
   │  └─ Components/               # Components.swift、CameraPicker.swift（相机封装）
    └─ Assets.xcassets/             # AccentColor、AppIcon（1024×1024）
 tools/make_icon.py                 # 用 Pillow 重新生成 AppIcon.png
@@ -142,9 +148,9 @@ open IdeaMemo.xcodeproj        # 选真机/模拟器运行
 
 ## 路线图
 
-1. 相册瀑布流 + 日历热力图 + 标签排序
-2. 语音笔记（AVFoundation 录音与播放）
-3. Share Extension 接收系统分享、局域网查看
-4. SwiftData 替换 JSON 存储
-5. AI 摘要（DeepSeek API）
-6. WebDAV 增量同步（按更新时间合并）与 Android HTML-ZIP 备份兼容（本地 HTML-ZIP 导入导出已支持）
+1. 语音笔记（AVFoundation 录音与播放）
+2. Share Extension 接收系统分享、局域网查看
+3. SwiftData 替换 JSON 存储
+4. AI 摘要（DeepSeek API）
+5. WebDAV 增量同步（按更新时间合并）与 Android HTML-ZIP 备份兼容（本地 HTML-ZIP 导入导出已支持）
+6. 标签页分组层级 / 年份详情、日期区间筛选、统计增强（年度/月度分析）

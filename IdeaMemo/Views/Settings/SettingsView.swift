@@ -86,10 +86,18 @@ struct SettingsView: View {
                     Toggle(isOn: $settings.autoLinkEnabled) {
                         Label("自动识别链接", systemImage: "link")
                     }
+                    Picker(selection: $settings.tagSortMode) {
+                        ForEach(TagSortMode.allCases) { mode in
+                            Text(mode.label).tag(mode)
+                        }
+                    } label: {
+                        Label("标签排序方式", systemImage: "arrow.up.arrow.down")
+                    }
+                    .pickerStyle(.menu)
                 } header: {
                     Text("记录")
                 } footer: {
-                    Text("新建笔记里没有写任何 #标签 时自动加上默认标签；开启自动识别后，正文里的网址、邮箱、电话号码会变成可点击链接。")
+                    Text("新建笔记里没有写任何 #标签 时自动加上默认标签；开启自动识别后，正文里的网址、邮箱、电话号码会变成可点击链接。标签排序方式决定编辑页「快速插入标签」的排列顺序：最近使用或按拼音排序。")
                 }
 
                 Section {
@@ -152,16 +160,21 @@ struct SettingsView: View {
                         }
                     }
                     NavigationLink {
+                        GalleryView()
+                    } label: {
+                        Label("相册浏览", systemImage: "photo.on.rectangle.angled")
+                    }
+                    NavigationLink {
                         StatsView()
                     } label: {
-                        Label("统计", systemImage: "chart.bar")
+                        Label("统计与热力图", systemImage: "chart.bar")
                     }
                 }
 
                 Section("关于") {
                     LabeledContent("版本", value: "3.2.0 (iOS 移植版)")
                     LabeledContent("数据存储", value: "仅保存在本机")
-                    Text("移植自 Android 版 IdeaMemo 的核心功能：笔记增删改查、#标签、Markdown、搜索、回收站、评论、WebDAV 同步、导入导出、默认标签、分享为图片、\(BiometricAuth.biometryName)锁、自动识别链接。语音、日历、相册等见 README 路线图。")
+                    Text("移植自 Android 版 IdeaMemo 的核心功能：笔记增删改查、#标签、Markdown、搜索、回收站、评论、日历、热力图、相册浏览、列表排序、WebDAV 同步、导入导出、默认标签、分享为图片、\(BiometricAuth.biometryName)锁、自动识别链接。语音笔记、AI 摘要等见 README 路线图。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -169,6 +182,9 @@ struct SettingsView: View {
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: settings.autoLinkEnabled) { _, _ in
+                settings.persist()
+            }
+            .onChange(of: settings.tagSortMode) { _, _ in
                 settings.persist()
             }
             .sheet(isPresented: $showDefaultTagEditor) {

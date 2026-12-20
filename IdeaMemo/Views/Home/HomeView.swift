@@ -59,7 +59,7 @@ struct HomeView: View {
     }
 
     private var filteredNotes: [Note] {
-        var list = store.sortedActiveNotes
+        var list = store.sortedActiveNotes(by: settings.sortTime)
         if let tag = selectedTag {
             list = list.filter { $0.tags.contains(tag) }
         }
@@ -161,6 +161,22 @@ struct HomeView: View {
             .disabled(store.activeNotes.isEmpty && !isSelecting)
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
+            Menu {
+                ForEach(SortTime.allCases) { option in
+                    Button {
+                        settings.sortTime = option
+                        settings.persist()
+                    } label: {
+                        if settings.sortTime == option {
+                            Label(option.label, systemImage: "checkmark")
+                        } else {
+                            Text(option.label)
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: "arrow.up.arrow.down")
+            }
             Button {
                 randomWalk()
             } label: {
