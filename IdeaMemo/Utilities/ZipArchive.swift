@@ -236,8 +236,14 @@ struct ZipArchive {
             from: date
         )
         let year = max(1980, components.year ?? 1980)
-        let dosTime = UInt16(((components.hour ?? 0) << 11) | ((components.minute ?? 0) << 5) | ((components.second ?? 0) / 2))
-        let dosDate = UInt16(((year - 1980) << 9) | ((components.month ?? 1) << 5) | (components.day ?? 1))
+        let hour = UInt16(clamping: components.hour ?? 0)
+        let minute = UInt16(clamping: components.minute ?? 0)
+        let second = UInt16(clamping: components.second ?? 0)
+        let dosTime: UInt16 = (hour << 11) | (minute << 5) | (second / 2)
+        let yearValue = UInt16(clamping: year - 1980)
+        let monthValue = UInt16(clamping: components.month ?? 1)
+        let dayValue = UInt16(clamping: components.day ?? 1)
+        let dosDate: UInt16 = (yearValue << 9) | (monthValue << 5) | dayValue
         return (dosTime, dosDate)
     }
 }
