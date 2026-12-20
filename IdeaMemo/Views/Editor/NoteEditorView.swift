@@ -4,6 +4,7 @@ import PhotosUI
 /// Create / edit sheet. New notes are created with `existing == nil`.
 struct NoteEditorView: View {
     @Environment(NoteStore.self) private var store
+    @Environment(AppSettings.self) private var settings
     @Environment(\.dismiss) private var dismiss
 
     private let existingId: Int64?
@@ -58,6 +59,10 @@ struct NoteEditorView: View {
                                 }
                             }
                         }
+                    } else if existingId == nil && !settings.defaultTag.isEmpty {
+                        Label("保存时将自动添加 #\(settings.defaultTag)", systemImage: "tag")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
 
                     if !imageAttachments.isEmpty {
@@ -147,7 +152,8 @@ struct NoteEditorView: View {
         if let id = existingId {
             store.updateNote(id: id, title: finalTitle, content: content, attachments: attachments)
         } else {
-            store.addNote(title: finalTitle, content: content, attachments: attachments)
+            let finalContent = TagParser.applyingDefaultTag(content, defaultTag: settings.defaultTag)
+            store.addNote(title: finalTitle, content: finalContent, attachments: attachments)
         }
         dismiss()
     }

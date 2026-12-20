@@ -31,9 +31,23 @@ struct SettingsView: View {
     @State private var showImporter = false
     @State private var alertMessage: String?
     @State private var showAlert = false
+    @State private var showDefaultTagEditor = false
+    @State private var defaultTagDraft = ""
+    @State private var isAuthenticatingBiometric = false
 
     private var markdownType: UTType {
         UTType(filenameExtension: "md") ?? .plainText
+    }
+
+    private var biometricBinding: Binding<Bool> {
+        Binding(
+            get: { settings.biometricLockEnabled },
+            set: { newValue in handleBiometricToggle(newValue) }
+        )
+    }
+
+    private var biometryIcon: String {
+        BiometricAuth.biometryName == "面容 ID" ? "faceid" : "touchid"
     }
 
     var body: some View {
@@ -54,6 +68,41 @@ struct SettingsView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                }
+
+                Section {
+                    Button {
+                        defaultTagDraft = settings.defaultTag
+                        showDefaultTagEditor = true
+                    } label: {
+                        HStack {
+                            Label("默认标签", systemImage: "tag")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text(settings.defaultTag.isEmpty ? "未设置" : "#\(settings.defaultTag)")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $settings.autoLinkEnabled) {
+                        Label("自动识别链接", systemImage: "link")
+                    }
+                } header: {
+                    Text("记录")
+                } footer: {
+                    Text("新建笔记里没有写任何 #标签 时自动加上默认标签；开启自动识别后，正文里的网址、邮箱、电话号码会变成可点击链接。")
+                }
+
+                Section {
+                    Toggle(isOn: biometricBinding) {
+                        Label("\(BiometricAuth.biometryName)解锁", systemImage: biometryIcon)
+                    }
+                    .disabled(isAuthenticatingBiometric)
+                } header: {
+                    Text("安全")
+                } footer: {
+                    Text(BiometricAuth.isAvailable
+                         ? "开启后，每次启动或从后台回到应用都需要验证\(BiometricAuth.biometryName)；开启和关闭本开关同样需要验证。"
+                         : "当前设备尚未录入\(BiometricAuth.biometryName)，请先在系统「设置」中录入后再开启。")
                 }
 
                 Section("数据") {
@@ -102,13 +151,19 @@ struct SettingsView: View {
                 Section("关于") {
                     LabeledContent("版本", value: "3.2.0 (iOS 移植版)")
                     LabeledContent("数据存储", value: "仅保存在本机")
-                    Text("移植自 Android 版 IdeaMemo 的核心功能：笔记增删改查、#标签、Markdown、搜索、回收站、评论、WebDAV 同步、导入导出。语音、日历、相册等见 README 路线图。")
+                    Text("移植自 Android 版 IdeaMemo 的核心功能：笔记增删改查、#标签、Markdown、搜索、回收站、评论、WebDAV 同步、导入导出、默认标签、分享为图片、\(BiometricAuth.biometryName)锁、自动识别链接。语音、日历、相册等见 README 路线图。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
+            .onChange(of: settings.autoLinkEnabled) { _, _ in
+                settings.persist()
+            }
+            .sheet(isPresented: $showDefaultTagEditor) {
+                defaultTagSheet
+            }
             .fileExporter(
                 isPresented: $showExporter,
                 document: exportFile,
@@ -133,6 +188,58 @@ struct SettingsView: View {
             } message: {
                 Text(alertMessage ?? "")
             }
+        }
+    }
+
+    // MARK: - Default tag / biometric lock
+
+    private var defaultTagSheet: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("例如：收件箱 或 inbox/work", text: $defaultTagDraft)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } footer: {
+                    Text("新建笔记的正文里没有写任何 #标签 时，会自动在开头加上这个标签。支持多级标签（如 inbox/work）。留空保存表示关闭。")
+                }
+            }
+            .navigationTitle("默认标签")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") {
+                        showDefaultTagEditor = false
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        settings.setDefaultTag(defaultTagDraft)
+                        showDefaultTagEditor = false
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    private func handleBiometricToggle(_ enable: Bool) {
+        guard !isAuthenticatingBiometric else { return }
+        guard BiometricAuth.isAvailable else {
+            showMessage("当前设备尚未设置\(BiometricAuth.biometryName)，请先在系统「设置」中录入后再开启。")
+            return
+        }
+        isAuthenticatingBiometric = true
+        Task { @MainActor in
+            let success = await BiometricAuth.authenticate(reason: enable ? "开启应用锁" : "关闭应用锁")
+            isAuthenticatingBiometric = false
+            guard success else {
+                showMessage(enable ? "验证未通过，未开启应用锁。" : "验证未通过，应用锁保持开启。")
+                return
+            }
+            settings.biometricLockEnabled = enable
+            settings.persist()
         }
     }
 

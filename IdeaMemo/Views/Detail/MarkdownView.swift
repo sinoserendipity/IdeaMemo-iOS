@@ -2,7 +2,12 @@ import SwiftUI
 
 /// Full block-level markdown renderer (see `MarkdownParser` for the supported syntax).
 struct MarkdownView: View {
+    @Environment(AppSettings.self) private var settings
     let text: String
+
+    private func inline(_ content: String) -> AttributedString {
+        MarkdownParser.inline(content, autoLink: settings.autoLinkEnabled)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -17,13 +22,13 @@ struct MarkdownView: View {
     private func blockView(_ block: MarkdownBlock) -> some View {
         switch block {
         case .heading(let level, let content):
-            Text(MarkdownParser.inline(content))
+            Text(inline(content))
                 .font(.system(size: headingSize(level), weight: .bold))
                 .padding(.top, 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
         case .paragraph(let content):
-            Text(MarkdownParser.inline(content))
+            Text(inline(content))
                 .font(.body)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -32,7 +37,7 @@ struct MarkdownView: View {
                 Text("•")
                     .font(.body)
                     .foregroundStyle(Theme.accent)
-                Text(MarkdownParser.inline(content))
+                Text(inline(content))
                     .font(.body)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -42,13 +47,13 @@ struct MarkdownView: View {
                 Text(marker)
                     .font(.body)
                     .foregroundStyle(Theme.accent)
-                Text(MarkdownParser.inline(content))
+                Text(inline(content))
                     .font(.body)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
         case .quote(let content):
-            Text(MarkdownParser.inline(content))
+            Text(inline(content))
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .padding(.leading, 12)

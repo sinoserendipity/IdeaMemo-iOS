@@ -36,6 +36,9 @@ final class AppSettings {
     private static let davUserKey = "settings.webdavUser"
     private static let davPasswordKey = "settings.webdavPassword"
     private static let davDirKey = "settings.webdavDir"
+    private static let defaultTagKey = "settings.defaultTag"
+    private static let autoLinkKey = "settings.autoLink"
+    private static let biometricLockKey = "settings.biometricLock"
     static let defaultWebDAVServer = "https://dav.jianguoyun.com/dav/"
     static let defaultWebDAVDir = "IdeaMemo"
 
@@ -46,6 +49,10 @@ final class AppSettings {
     var webdavUser: String
     var webdavPassword: String
     var webdavDir: String
+    /// Tag automatically prepended to new notes that contain no `#tag`. Stored without `#`.
+    var defaultTag: String
+    var autoLinkEnabled: Bool
+    var biometricLockEnabled: Bool
 
     init() {
         let defaults = UserDefaults.standard
@@ -57,6 +64,9 @@ final class AppSettings {
         webdavUser = defaults.string(forKey: Self.davUserKey) ?? ""
         webdavPassword = defaults.string(forKey: Self.davPasswordKey) ?? ""
         webdavDir = defaults.string(forKey: Self.davDirKey) ?? Self.defaultWebDAVDir
+        defaultTag = Self.normalizeTag(defaults.string(forKey: Self.defaultTagKey) ?? "")
+        autoLinkEnabled = defaults.object(forKey: Self.autoLinkKey) as? Bool ?? true
+        biometricLockEnabled = defaults.bool(forKey: Self.biometricLockKey)
     }
 
     /// Persists the current values. Call after changing any setting.
@@ -69,6 +79,25 @@ final class AppSettings {
         defaults.set(webdavUser, forKey: Self.davUserKey)
         defaults.set(webdavPassword, forKey: Self.davPasswordKey)
         defaults.set(webdavDir, forKey: Self.davDirKey)
+        defaults.set(defaultTag, forKey: Self.defaultTagKey)
+        defaults.set(autoLinkEnabled, forKey: Self.autoLinkKey)
+        defaults.set(biometricLockEnabled, forKey: Self.biometricLockKey)
+    }
+
+    /// Strips `#`, whitespace and leading / trailing slashes, mirroring the Android normalization.
+    static func normalizeTag(_ raw: String) -> String {
+        var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        while value.hasPrefix("#") {
+            value.removeFirst()
+        }
+        value = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        value = value.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        return value.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func setDefaultTag(_ raw: String) {
+        defaultTag = Self.normalizeTag(raw)
+        persist()
     }
 
     /// Remote directory used on the WebDAV server; falls back to `IdeaMemo` when blank.

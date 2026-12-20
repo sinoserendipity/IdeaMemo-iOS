@@ -42,6 +42,30 @@ enum TagParser {
         tag.hasPrefix("#") ? tag : "#" + tag
     }
 
+    /// Mirrors Android's `String.withDefaultTag`: prepends `#defaultTag` when the text
+    /// contains no `#tag` at all. Keeps existing tags untouched; blank text becomes `"#tag "`.
+    static func applyingDefaultTag(_ text: String, defaultTag: String) -> String {
+        var normalized = defaultTag.trimmingCharacters(in: .whitespacesAndNewlines)
+        while normalized.hasPrefix("#") {
+            normalized.removeFirst()
+        }
+        normalized = normalized.trimmingCharacters(in: .whitespacesAndNewlines)
+        normalized = normalized.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard !normalized.isEmpty else { return text }
+
+        let ns = text as NSString
+        let full = NSRange(location: 0, length: ns.length)
+        if regex.firstMatch(in: text, range: full) != nil { return text }
+
+        let token = "#" + normalized
+        if text.range(of: token, options: .caseInsensitive) != nil { return text }
+
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return token + " "
+        }
+        return token + " " + text
+    }
+
     /// Rewrites every token matching `old` (and its children `old/...`) inside `text`.
     static func replacingTag(in text: String, old: String, new: String) -> String {
         let oldBase = plain(old)

@@ -19,14 +19,18 @@
 | 统计 | ✅ | 笔记数、记录天数、总字数、图片数、标签数、评论数、置顶数、回收站 |
 | 导入导出 | ✅ | JSON 备份导出/导入；Markdown 导出（与原版格式完全一致，可互相导入）；导入 Markdown / TXT 自动按时间分段 |
 | WebDAV 同步 | ✅ | 测试连接 / 备份到 WebDAV / 从远端备份列表恢复 / 删除远端备份；默认坚果云地址，远程目录默认 `IdeaMemo` |
+| 默认标签 | ✅ | 设置里可指定默认标签（支持多级如 `inbox/work`）；新建笔记正文未写任何 `#标签` 时自动加在开头，已有标签则不干预 |
+| 自动识别链接 | ✅ | 默认开启，可关闭；正文中的网址、邮箱、电话号码自动变成可点击链接 |
+| 生物识别锁 | ✅ | 面容 ID / 触控 ID 应用锁：启动及从后台返回时验证，开启/关闭开关也需验证 |
+| 分享为图片 | ✅ | 详情页菜单「分享为图片」，把标题、Markdown 正文、前 3 张图片、标签渲染成橙色卡片长图，经系统分享面板发送或保存 |
 | 应用图标 | ✅ | 1024×1024 不透明 PNG（`tools/make_icon.py` 可重新生成） |
 
 ### 暂未移植（见路线图）
 
 - 语音笔记（录音/播放）、相册瀑布流、日历热力图
-- 分享为图片、系统分享接收（Share Extension）、局域网查看（原版内嵌 Ktor 服务端）
+- 系统分享接收（Share Extension）、局域网查看（原版内嵌 Ktor 服务端）
 - 悬浮速记球（iOS 系统限制，无同类能力，可用 Widget / 快捷指令替代）
-- 生物识别锁、AI 摘要（DeepSeek）
+- AI 摘要（DeepSeek）
 - JSON 备份暂不包含图片二进制，仅含笔记、评论、标签与附件文件名
 
 ## 目录结构
@@ -42,18 +46,21 @@ IdeaMemo-iOS/
    │  └─ TagParser.swift           # 标签解析、重命名、删除（对齐 Android TopicUtils）
    ├─ Store/
    │  ├─ NoteStore.swift           # 唯一数据源：JSON 持久化、CRUD、备份、导入导出
-   │  └─ AppSettings.swift         # 主题 / 字号 / 搜索历史（UserDefaults）
+   │  └─ AppSettings.swift         # 主题 / 字号 / 搜索历史 / 默认标签 / 自动链接 / 应用锁（UserDefaults）
    ├─ Utilities/
    │  ├─ DateText.swift            # 时间格式化（含原版 Markdown 头的 yyyy/MM/dd HH:mm）
-   │  ├─ MarkdownParser.swift      # 块级 Markdown 解析
+   │  ├─ MarkdownParser.swift      # 块级 Markdown 解析 + 行内渲染 + 自动识别链接
    │  └─ ImportParser.swift        # Markdown / TXT 导入规则（对齐 Android BackUp）
    ├─ Theme/Theme.swift            # 语义色板（自动适配深浅色）
-   ├─ Services/WebDAVClient.swift  # WebDAV 客户端（Basic 认证 + PROPFIND/MKCOL/PUT/GET/DELETE）
+   ├─ Services/
+   │  ├─ WebDAVClient.swift        # WebDAV 客户端（Basic 认证 + PROPFIND/MKCOL/PUT/GET/DELETE）
+   │  └─ BiometricAuth.swift       # LocalAuthentication 封装（面容 ID / 触控 ID）
    ├─ Views/
-   │  ├─ RootView.swift            # TabView：笔记 / 标签 / 设置
+   │  ├─ RootView.swift            # TabView：笔记 / 标签 / 设置 + 应用锁门禁
+   │  ├─ LockScreenView.swift      # 锁定界面
    │  ├─ Home/                     # HomeView（搜索、标签筛选、多选）、NoteCardView
    │  ├─ Editor/NoteEditorView.swift
-   │  ├─ Detail/                   # NoteDetailView、MarkdownView
+   │  ├─ Detail/                   # NoteDetailView、MarkdownView、ShareCardView（分享为图片）
    │  ├─ Tags/                     # TagsView、TagNotesView
    │  ├─ Settings/                 # SettingsView、WebDAVSyncView、TrashView、StatsView
    │  └─ Components/Components.swift
@@ -121,10 +128,10 @@ open IdeaMemo.xcodeproj        # 选真机/模拟器运行
 
 ## 路线图
 
-1. 语音笔记（AVFoundation 录音与播放）
-2. 相册瀑布流 + 日历热力图
-3. 分享为图片（ImageRenderer）+ Share Extension 接收系统分享
-4. 生物识别锁（LocalAuthentication）
-5. SwiftData 替换 JSON 存储、ZIP 完整备份（含附件二进制）
+1. 本地 ZIP 完整备份（含图片二进制）+ 导出 TXT / HTML + 导入 HTML 备份
+2. 相册瀑布流 + 日历热力图 + 标签排序
+3. 语音笔记（AVFoundation 录音与播放）
+4. Share Extension 接收系统分享、局域网查看
+5. SwiftData 替换 JSON 存储
 6. AI 摘要（DeepSeek API）
 7. WebDAV 增量同步（按更新时间合并）与 Android HTML-ZIP 备份兼容

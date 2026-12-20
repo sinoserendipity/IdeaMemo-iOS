@@ -98,11 +98,12 @@ struct NoteCardView: View {
 
 /// Compact inline-markdown preview used inside cards.
 struct MarkdownPreviewText: View {
+    @Environment(AppSettings.self) private var settings
     let text: String
     var lineLimit: Int = 4
 
     var body: some View {
-        Text(MarkdownParser.inline(previewText))
+        Text(MarkdownParser.inline(previewText, autoLink: settings.autoLinkEnabled))
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .lineLimit(lineLimit)
