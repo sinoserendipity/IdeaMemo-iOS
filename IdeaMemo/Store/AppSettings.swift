@@ -83,6 +83,20 @@ enum TagSortMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// Presentation of the home list (mirrors the Android "列表 / 瀑布" switch).
+enum HomeViewMode: String, CaseIterable, Identifiable {
+    case list, waterfall
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .list: return "列表"
+        case .waterfall: return "瀑布"
+        }
+    }
+}
+
 /// App-wide preferences persisted in `UserDefaults`.
 @Observable
 final class AppSettings {
@@ -101,6 +115,8 @@ final class AppSettings {
     private static let sortTimeKey = "settings.sortTime"
     private static let tagSortModeKey = "settings.tagSortMode"
     private static let languageKey = "settings.language"
+    private static let homeViewModeKey = "settings.homeViewMode"
+    private static let welcomeSeenKey = "settings.welcomeSeen"
     static let defaultWebDAVServer = "https://dav.jianguoyun.com/dav/"
     static let defaultWebDAVDir = "IdeaMemo"
 
@@ -118,6 +134,9 @@ final class AppSettings {
     var sortTime: SortTime
     var tagSortMode: TagSortMode
     var language: AppLanguage
+    var homeViewMode: HomeViewMode
+    /// Whether the first-launch welcome page has been dismissed.
+    var welcomeSeen: Bool
 
     init() {
         let defaults = UserDefaults.standard
@@ -135,6 +154,8 @@ final class AppSettings {
         sortTime = SortTime(rawValue: defaults.string(forKey: Self.sortTimeKey) ?? "") ?? .updateTimeDesc
         tagSortMode = TagSortMode(rawValue: defaults.string(forKey: Self.tagSortModeKey) ?? "") ?? .recent
         language = AppLanguage(rawValue: defaults.string(forKey: Self.languageKey) ?? "") ?? .system
+        homeViewMode = HomeViewMode(rawValue: defaults.string(forKey: Self.homeViewModeKey) ?? "") ?? .list
+        welcomeSeen = defaults.bool(forKey: Self.welcomeSeenKey)
     }
 
     /// Persists the current values. Call after changing any setting.
@@ -153,6 +174,13 @@ final class AppSettings {
         defaults.set(sortTime.rawValue, forKey: Self.sortTimeKey)
         defaults.set(tagSortMode.rawValue, forKey: Self.tagSortModeKey)
         defaults.set(language.rawValue, forKey: Self.languageKey)
+        defaults.set(homeViewMode.rawValue, forKey: Self.homeViewModeKey)
+        defaults.set(welcomeSeen, forKey: Self.welcomeSeenKey)
+    }
+
+    func completeWelcome() {
+        welcomeSeen = true
+        persist()
     }
 
     /// Locale injected into SwiftUI so `Text` literals resolve against the chosen language.

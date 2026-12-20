@@ -17,6 +17,15 @@ struct RootView: View {
         lockActive && !isUnlocked
     }
 
+    private var welcomeBinding: Binding<Bool> {
+        Binding(
+            get: { !settings.welcomeSeen },
+            set: { newValue in
+                if !newValue { settings.completeWelcome() }
+            }
+        )
+    }
+
     var body: some View {
         ZStack {
             TabView {
@@ -53,6 +62,14 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.2), value: showLock)
         .environment(\.locale, settings.effectiveLocale)
+        .fullScreenCover(isPresented: welcomeBinding) {
+            WelcomeView {
+                settings.completeWelcome()
+            }
+            .environment(settings)
+            .environment(\.locale, settings.effectiveLocale)
+            .preferredColorScheme(settings.themeMode.colorScheme)
+        }
         .task {
             await MainActor.run {
                 if lockActive {

@@ -17,7 +17,7 @@
 | 随机漫步 | ✅ | 首页右上角骰子按钮随机打开一条旧笔记 |
 | 主题 / 字号 | ✅ | 跟随系统 / 浅色 / 深色；85% / 100% / 115% / 130% |
 | 统计分析 | ✅ | 底部第四个 Tab「统计」（在日历与设置之间）：诗意头部（已记录 N 天的时光 / 始于日期 / 寄语）、总览（笔记、字数、标签、图片 + 评论/置顶/回收站）、年度热力图、最近 7 天活跃度柱状图、本月小结（活跃天数、本月记录、写下字数、单日最多记录、笔记长度最值、最活跃的一天）、年度分析（活跃天数、累计记录、单日最多记录、笔记长度最值、最高产月份、记录最多的一天、熬夜修仙记录 + 作息偏好 晨曦派/午后党/深夜党）、所有标签 Top 5 占比条 |
-| 导入导出 | ✅ | JSON 备份导出/导入；Markdown 导出（与原版格式完全一致，可互相导入）；导入 Markdown / TXT 自动按时间分段 |
+| 导入导出 | ✅ | JSON 备份导出/导入；Markdown 导出；导入 Markdown / TXT 自动按时间分段；**一次可选择多个文件**批量导入，全部完成后汇总提示（「已导入 N 条笔记，M 个文件导入失败：…」） |
 | 完整备份（HTML-ZIP） | ✅ | 导出 `IdeaMemo-html-yyyy-MM-dd.zip`：`IdeaMemo.html`（带年月/标签筛选的网页）+ `file/yyyy-MM-dd/<id>/<图片、录音>`，格式与原版完全一致；可从 ZIP 或单个 HTML 导入，图片/录音一并还原 |
 | 导出 TXT | ✅ | 导出 `IdeaMemo-txt-yyyy-MM-dd.zip`：每篇笔记一个 `.txt`（首行 `yyyy/MM/dd HH:mm`，可选 `Title:` 行）+ 图片目录，与原版目录结构一致；导入 ZIP 时也能识别其中的 TXT |
 | WebDAV 同步 | ✅ | 测试连接 / 备份到 WebDAV / 从远端备份列表恢复 / 删除远端备份；默认坚果云地址，远程目录默认 `IdeaMemo` |
@@ -41,6 +41,11 @@
 | 标签页分组层级 | ✅ | 标签 Tab 顶部「标签 / 分类」统计卡（标签总数、一级分类数）；「年份」卡列出所有有笔记的年份；标签按一级标签分组为卡片（左侧蓝色竖条 + 父标签名，子标签以可换行胶囊展示：短名 + 数量，按数量降序）；长按胶囊菜单：置顶 / 取消置顶、调整层级、重命名、删除标签。重命名与调整层级弹窗按原版规则校验（空 →「标签名称不能为空」，非法 →「只能包含文字、字母、数字和 /」），调整层级实时预览 `#父/子`（非法红色），确认后一次性同步所有笔记中的该标签及子标签 |
 | 年份详情与日期区间 | ✅ | 标签 Tab 点击年份进入年份详情：按创建时间倒序列出该年笔记，右上角筛选按钮弹出月份面板（全年 / 01–12，选中后标题变为 `yyyy/MM`）；首页工具栏日历按钮打开「时间区间」选择器（开始 / 结束日期，含起止当天），确认后进入按创建时间筛选的笔记列表，标题 `yyyyMMdd-yyyyMMdd` |
 | 多选全选 | ✅ | 首页「选择」进入多选后，底部工具栏新增「全选 / 取消全选」，按当前筛选结果（标签筛选或搜索）一键选择；计数文案为「已选择 N 条」 |
+| 首页列表 / 瀑布流切换 | ✅ | 首页标签栏右侧胶囊按钮一键切换「列表 / 瀑布」（选择持久化）：瀑布模式为双列瀑布流，只展示带图片的笔记，卡片显示封面图（按图片比例自适应）、标题、正文摘要、时间、置顶与图片数量标记；点击进入详情，长按可移入回收站；多选或搜索时自动回到列表 |
+| 随机漫步卡片页 | ✅ | 首页右上角骰子按钮进入「随机漫步」：按当天日期做种子的每日洗牌（每天顺序一致，最多 50 条），一次只显示一张卡片（序号 `n / 总数`、标题、Markdown 正文且 `#标签` 可点、图片轮播、语音播放条、时间与「更新于」）；左右拖动超过阈值即飞出切换到下一条，否则回弹；卡片右上角可编辑或移入回收站；看完显示「今天的随机漫步看完了」 |
+| 检查更新 | ✅ | 设置 → 关于 → 检查更新：请求 GitHub `releases/latest` 与当前版本号按数字段比较（`3.10.0 > 3.9.1`）；有新版本弹出更新说明并可「前往下载」打开 Release 页面；已是最新或仓库暂无 Release 时给出对应提示 |
+| 欢迎页 | ✅ | 首次启动全屏展示欢迎页（欢迎使用 / 纯粹简洁 / 灵感卡片 / 隐私无忧 / 温馨提示 / 同意并继续），点「同意并继续」后记录状态不再出现；设置 → 关于 → 欢迎页可随时重新查看 |
+| 更多信息页 | ✅ | 设置 → 关于 → 更多信息：应用图标、名称与版本，GitHub 仓库 / 原版 Android 项目 / GPL v3 协议链接，分享应用，界面框架与致谢，以及关于说明 |
 
 ### 暂未移植（见路线图）
 
@@ -64,7 +69,7 @@ IdeaMemo-iOS/
   │  └─ AISummary.swift           # AI 摘要：时间范围、笔记源拼装、DeepSeek 提示词（中/英）
   ├─ Store/
   │  ├─ NoteStore.swift           # 唯一数据源：JSON 持久化、CRUD、备份、导入导出、按日统计
-  │  └─ AppSettings.swift         # 主题 / 字号 / 语言 / 搜索历史 / 默认标签 / 自动链接 / 应用锁 / 排序 / 标签排序
+  │  └─ AppSettings.swift         # 主题 / 字号 / 语言 / 搜索历史 / 默认标签 / 自动链接 / 应用锁 / 排序 / 标签排序 / 首页视图模式 / 欢迎页状态
    ├─ Utilities/
    │  ├─ DateText.swift            # 时间格式化（含原版 Markdown 头的 yyyy/MM/dd HH:mm、今天/昨天、年份/月份/yyyyMMdd）
    │  ├─ L10n.swift                # 运行时本地化（L / Lf + 当前语言 bundle）
@@ -80,16 +85,18 @@ IdeaMemo-iOS/
    │  ├─ AudioPlayback.swift       # 全局单例播放器（AVAudioPlayer、进度、同一时间只播一段）
    │  ├─ DeepSeekService.swift     # DeepSeek Chat Completions 客户端（总结 / 提问 / 连通测试 / 内存缓存）
    │  ├─ DeepSeekKeychain.swift    # DeepSeek API Key 的钥匙串读写（仅本机、不进备份）
-   │  └─ BiometricAuth.swift       # LocalAuthentication 封装（面容 ID / 触控 ID）
+   │  ├─ BiometricAuth.swift       # LocalAuthentication 封装（面容 ID / 触控 ID）
+   │  └─ UpdateChecker.swift       # 检查更新（GitHub Releases API、版本号数字段比较）
    ├─ Views/
-  │  ├─ RootView.swift            # TabView：笔记 / 标签 / 日历 / 统计 / 设置 + 应用锁门禁 + locale 注入
+  │  ├─ RootView.swift            # TabView：笔记 / 标签 / 日历 / 统计 / 设置 + 应用锁门禁 + 首次启动欢迎页 + locale 注入
+  │  ├─ WelcomeView.swift         # 欢迎页（首次启动全屏 / 设置内重新查看）
   │  ├─ LockScreenView.swift      # 锁定界面
-  │  ├─ Home/                     # HomeView（搜索、标签筛选、多选/全选、长按菜单、排序菜单、日期区间入口、搜索高亮）、NoteCardView、QuickInputBar（底部速记输入框）
+  │  ├─ Home/                     # HomeView（搜索、标签筛选、列表/瀑布切换、多选/全选、长按菜单、排序菜单、日期区间入口、搜索高亮）、NoteCardView、QuickInputBar（底部速记输入框）、HomeWaterfallView（双列瀑布流）、RandomWalkView（随机漫步卡片页）
   │  ├─ Editor/                   # NoteEditorView（编辑页）、MarkdownEditor（UITextView 封装 + 格式化/撤销控制器）、EditorToolbar（Markdown 格式工具栏）
   │  ├─ Detail/                   # NoteDetailView、MarkdownView、ImagePagerView（轮播/全屏查看/存图）、ShareCardView（分享为图片）
   │  ├─ Calendar/CalendarView.swift  # 日历 Tab（月历 + 当日笔记）
   │  ├─ Tags/                     # TagsView（统计/年份/分组卡片）、TagEditSheet（重命名 / 调整层级）、TagNotesView、YearDetailView（月份筛选）、DateRangeView（日期区间列表与选择器）
-  │  ├─ Settings/                 # SettingsView、WebDAVSyncView、TrashView、StatsView、HeatMapView（热力图）、GalleryView（相册瀑布流）、AISummaryView（AI 摘要）
+  │  ├─ Settings/                 # SettingsView、AboutView（更多信息）、WebDAVSyncView、TrashView、StatsView、HeatMapView（热力图）、GalleryView（相册瀑布流）、AISummaryView（AI 摘要）
   │  └─ Components/               # Components.swift、CameraPicker.swift（相机封装）、AudioPlayerCard.swift、RecordingBar.swift、FlowLayout.swift（自动换行布局）
    ├─ en.lproj/Localizable.strings  # 英文翻译表（键为简体中文源文案）
    └─ Assets.xcassets/             # AccentColor、AppIcon（1024×1024）
@@ -187,10 +194,9 @@ open IdeaMemo.xcodeproj        # 选真机/模拟器运行
 
 ## 路线图
 
-1. WebDAV 切到 HTML-ZIP，与 Android 真正互通（本地 HTML-ZIP 逻辑已具备，主要是换上传/下载格式）
-2. Share Extension 接收系统分享、局域网查看
-3. SwiftData 替换 JSON 存储
-4. 繁体中文
-5. 统计增强（自定义时间范围等）
-6. 新版本检查（查 GitHub Releases）
-7. 体验补充：首页列表 / 瀑布流切换、随机漫步卡片页、欢迎页、更多信息页、iCloud 自动备份等
+1. Share Extension 接收系统分享、局域网查看
+2. SwiftData 替换 JSON 存储
+3. 繁体中文
+4. 统计增强（自定义时间范围等）
+5. 系统集成：小组件 / 快捷指令（App Intents）
+6. iCloud 自动备份、大列表性能优化

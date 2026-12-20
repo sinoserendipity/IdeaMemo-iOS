@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 /// Minimal `FileDocument` wrapper used for JSON / Markdown / HTML-ZIP / TXT-ZIP exports.
@@ -34,6 +35,8 @@ struct SettingsView: View {
     @State private var showDefaultTagEditor = false
     @State private var defaultTagDraft = ""
     @State private var isAuthenticatingBiometric = false
+    @State private var isCheckingUpdate = false
+    @State private var pendingUpdateURL: URL?
 
     private var markdownType: UTType {
         UTType(filenameExtension: "md") ?? .plainText
@@ -185,9 +188,34 @@ struct SettingsView: View {
                 }
 
                 Section("关于") {
-                    LabeledContent("版本") { Text("3.2.0 (iOS 移植版)") }
+                    Button {
+                        checkForUpdates()
+                    } label: {
+                        HStack {
+                            Label("检查更新", systemImage: "arrow.triangle.2.circlepath")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            if isCheckingUpdate {
+                                ProgressView()
+                            } else {
+                                Text("v\(UpdateChecker.currentVersion)")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .disabled(isCheckingUpdate)
+                    NavigationLink {
+                        AboutView()
+                    } label: {
+                        Label("更多信息", systemImage: "info.circle")
+                    }
+                    NavigationLink {
+                        WelcomeView()
+                    } label: {
+                        Label("欢迎页", systemImage: "hand.wave")
+                    }
                     LabeledContent("数据存储") { Text("仅保存在本机") }
-                    Text("移植自 Android 版 IdeaMemo 的核心功能：笔记增删改查、#标签、Markdown、搜索、回收站、评论、日历、热力图、相册浏览、列表排序、WebDAV 同步、导入导出、默认标签、分享为图片、语音笔记、多语言、AI 摘要、\(BiometricAuth.biometryName)锁、自动识别链接。更多功能见 README 路线图。")
+                    Text("移植自 Android 版 IdeaMemo 的核心功能：笔记增删改查、#标签、Markdown、搜索、回收站、评论、日历、热力图、相册浏览、列表排序、WebDAV 同步、导入导出、默认标签、分享为图片、语音笔记、多语言、AI 摘要、\(BiometricAuth.biometryName)锁、自动识别链接、首页瀑布流、随机漫步。更多功能见 README 路线图。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -227,7 +255,15 @@ struct SettingsView: View {
                 handleImport(result)
             }
             .alert("提示", isPresented: $showAlert) {
-                Button("好的", role: .cancel) {}
+                if let url = pendingUpdateURL {
+                    Button("前往下载") {
+                        pendingUpdateURL = nil
+                        UIApplication.shared.open(url)
+                    }
+                }
+                Button("好的", role: .cancel) {
+                    pendingUpdateURL = nil
+                }
             } message: {
                 Text(alertMessage ?? "")
             }
@@ -399,7 +435,41 @@ struct SettingsView: View {
     }
 
     private func showMessage(_ text: String) {
+        pendingUpdateURL = nil
         alertMessage = L(text)
         showAlert = true
+    }
+
+    // MARK: - Update check
+
+    private func checkForUpdates() {
+        guard !isCheckingUpdate else { return }
+        isCheckingUpdate = true
+        Task { @MainActor in
+            let current = UpdateChecker.currentVersion
+            do {
+                let latest = try await UpdateChecker.fetchLatestRelease()
+                isCheckingUpdate = false
+                guard let latest else {
+                    showMessage(L("还没有发布版本"))
+                    return
+                }
+                if UpdateChecker.isNewer(latest.version, than: current) {
+                    var message = Lf("发现新版本 %@（当前 %@）", latest.version, current)
+                    let notes = latest.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !notes.isEmpty {
+                        message += "\n\n" + String(notes.prefix(300))
+                    }
+                    pendingUpdateURL = latest.pageURL
+                    alertMessage = message
+                    showAlert = true
+                } else {
+                    showMessage(Lf("当前已是最新版本（%@）", current))
+                }
+            } catch {
+                isCheckingUpdate = false
+                showMessage(Lf("检查更新失败：%@", error.localizedDescription))
+            }
+        }
     }
 }

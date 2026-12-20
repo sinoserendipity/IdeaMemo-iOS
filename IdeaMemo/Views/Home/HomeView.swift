@@ -7,6 +7,7 @@ enum HomeRoute: Hashable {
     case tag(String)
     case year(String)
     case dateRange(start: Int64, end: Int64)
+    case randomWalk
 }
 
 struct EditorTarget: Identifiable {
@@ -95,6 +96,8 @@ struct HomeView: View {
                     YearDetailView(year: year)
                 case .dateRange(let start, let end):
                     DateRangeView(start: start, end: end)
+                case .randomWalk:
+                    RandomWalkView()
                 }
             }
             .sheet(item: $editorTarget) { target in
@@ -204,10 +207,11 @@ struct HomeView: View {
             }
             .accessibilityLabel("时间区间")
             Button {
-                randomWalk()
+                path.append(.randomWalk)
             } label: {
                 Image(systemName: "shuffle")
             }
+            .accessibilityLabel("随机漫步")
             Button {
                 editorTarget = EditorTarget(id: 0, isNew: true)
             } label: {
@@ -289,35 +293,74 @@ struct HomeView: View {
 
     private var tagBar: some View {
         let tags = store.allTags()
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Button {
-                    selectedTag = nil
-                } label: {
-                    TagChip(text: "全部", isSelected: selectedTag == nil)
-                }
-                .buttonStyle(.plain)
-
-                ForEach(tags.prefix(20)) { item in
+        return HStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
                     Button {
-                        selectedTag = (selectedTag == item.tag) ? nil : item.tag
+                        selectedTag = nil
                     } label: {
-                        TagChip(text: TagParser.display(item.tag), isSelected: selectedTag == item.tag)
+                        TagChip(text: "全部", isSelected: selectedTag == nil)
                     }
                     .buttonStyle(.plain)
+
+                    ForEach(tags.prefix(20)) { item in
+                        Button {
+                            selectedTag = (selectedTag == item.tag) ? nil : item.tag
+                        } label: {
+                            TagChip(text: TagParser.display(item.tag), isSelected: selectedTag == item.tag)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
+                .padding(.vertical, 4)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 4)
+            viewModeButton
+                .padding(.trailing, 16)
         }
+        .padding(.leading, 16)
+    }
+
+    private var viewModeButton: some View {
+        let isList = settings.homeViewMode == .list
+        return Button {
+            settings.homeViewMode = isList ? .waterfall : .list
+            settings.persist()
+        } label: {
+            Label(
+                LocalizedStringKey(isList ? "瀑布" : "列表"),
+                systemImage: isList ? "square.grid.2x2" : "list.bullet"
+            )
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Theme.accentSoft)
+            .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(LocalizedStringKey(isList ? "切换到瀑布流" : "切换到列表")))
     }
 
     // MARK: - List
 
+    private var showsWaterfall: Bool {
+        settings.homeViewMode == .waterfall && !isSelecting && trimmedQuery.isEmpty
+    }
+
     @ViewBuilder
     private var noteList: some View {
         let list = filteredNotes
-        if list.isEmpty {
+        if showsWaterfall {
+            HomeWaterfallView(
+                notes: list,
+                onSelect: { note in
+                    path.append(.note(note.id))
+                },
+                onDelete: { note in
+                    deleteTarget = note
+                }
+            )
+        } else if list.isEmpty {
             if trimmedQuery.isEmpty {
                 EmptyStateView(
                     icon: "note.text",
@@ -540,10 +583,5 @@ struct HomeView: View {
         } else {
             path.append(.note(note.id))
         }
-    }
-
-    private func randomWalk() {
-        guard let note = store.activeNotes.randomElement() else { return }
-        path.append(.note(note.id))
     }
 }
