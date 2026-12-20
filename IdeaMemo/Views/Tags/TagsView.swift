@@ -87,6 +87,8 @@ struct TagsView: View {
                     YearDetailView(year: year)
                 case .dateRange(let start, let end):
                     DateRangeView(start: start, end: end)
+                case .randomWalk:
+                    RandomWalkView()
                 }
             }
             .sheet(item: $editTarget) { target in
