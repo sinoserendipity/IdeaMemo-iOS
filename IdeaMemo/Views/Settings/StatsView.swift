@@ -12,21 +12,22 @@ struct StatsView: View {
 
     var body: some View {
         let snapshot = stats
-        ScrollView {
-            VStack(spacing: 12) {
-                poeticHeader(snapshot)
-                overviewSection(snapshot)
-                HeatMapView()
-                weeklySection(snapshot)
-                monthlySection(snapshot)
-                yearlySection(snapshot)
-                tagSection(snapshot)
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 12) {
+                    poeticHeader(snapshot)
+                    overviewSection(snapshot)
+                    HeatMapView()
+                    weeklySection(snapshot)
+                    monthlySection(snapshot)
+                    yearlySection(snapshot)
+                    tagSection(snapshot)
+                }
+                .padding(16)
             }
-            .padding(16)
+            .background(Theme.background.ignoresSafeArea())
+            .navigationTitle("统计分析")
         }
-        .background(Theme.background.ignoresSafeArea())
-        .navigationTitle("统计分析")
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     // MARK: - Shared pieces

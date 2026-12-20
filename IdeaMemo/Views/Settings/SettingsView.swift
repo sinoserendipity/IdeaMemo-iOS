@@ -174,11 +174,6 @@ struct SettingsView: View {
                         Label("相册浏览", systemImage: "photo.on.rectangle.angled")
                     }
                     NavigationLink {
-                        StatsView()
-                    } label: {
-                        Label("统计与热力图", systemImage: "chart.bar")
-                    }
-                    NavigationLink {
                         AISummaryView()
                     } label: {
                         Label("AI 摘要", systemImage: "sparkles")

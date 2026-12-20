@@ -26,6 +26,8 @@ struct RootView: View {
                     .tabItem { Label("标签", systemImage: "number") }
                 CalendarView()
                     .tabItem { Label("日历", systemImage: "calendar") }
+                StatsView()
+                    .tabItem { Label("统计", systemImage: "chart.bar") }
                 SettingsView()
                     .tabItem { Label("设置", systemImage: "gearshape") }
             }
