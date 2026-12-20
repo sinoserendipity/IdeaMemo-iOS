@@ -153,6 +153,20 @@ struct ShareCardView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
+        case .checkbox(let checked, let content):
+            HStack(alignment: .top, spacing: 7) {
+                Image(systemName: checked ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 14))
+                    .foregroundStyle(checked ? brand : subInk)
+                Text(MarkdownParser.inline(content, autoLink: autoLink))
+                    .font(.system(size: 15))
+                    .lineSpacing(5)
+                    .foregroundStyle(checked ? subInk : ink)
+                    .strikethrough(checked, color: subInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
         case .ordered(let marker, let content):
             HStack(alignment: .top, spacing: 7) {
                 Text(marker)

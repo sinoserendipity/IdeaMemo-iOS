@@ -5,6 +5,7 @@ enum MarkdownBlock {
     case heading(level: Int, text: String)
     case paragraph(String)
     case bullet(String)
+    case checkbox(checked: Bool, text: String)
     case ordered(marker: String, text: String)
     case quote(String)
     case code(String)
@@ -72,6 +73,12 @@ enum MarkdownParser {
                 continue
             }
 
+            if let checkbox = checkboxBlock(trimmed) {
+                flushParagraph()
+                blocks.append(checkbox)
+                continue
+            }
+
             if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") || trimmed.hasPrefix("+ ") {
                 flushParagraph()
                 blocks.append(.bullet(String(trimmed.dropFirst(2))))
@@ -107,6 +114,30 @@ enum MarkdownParser {
         let rest = String(line.dropFirst(level))
         guard rest.hasPrefix(" ") else { return nil }
         return .heading(level: level, text: rest.trimmingCharacters(in: .whitespaces))
+    }
+
+    /// Recognises `- [ ] text` / `- [x] text` (also `*` / `+` markers) as a task item.
+    private static func checkboxBlock(_ line: String) -> MarkdownBlock? {
+        let lowered = line.lowercased()
+        for marker in ["- ", "* ", "+ "] where lowered.hasPrefix(marker) {
+            let rest = String(line.dropFirst(marker.count))
+            let restLowered = rest.lowercased()
+            let checked: Bool
+            let body: String
+            if restLowered.hasPrefix("[ ]") {
+                checked = false
+                body = String(rest.dropFirst(3))
+            } else if restLowered.hasPrefix("[x]") {
+                checked = true
+                body = String(rest.dropFirst(3))
+            } else {
+                continue
+            }
+            if body.isEmpty || body.hasPrefix(" ") {
+                return .checkbox(checked: checked, text: body.trimmingCharacters(in: .whitespaces))
+            }
+        }
+        return nil
     }
 
     /// Recognises `12. text` and returns ("12.", "text").

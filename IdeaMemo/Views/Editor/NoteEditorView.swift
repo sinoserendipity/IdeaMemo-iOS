@@ -19,6 +19,7 @@ struct NoteEditorView: View {
     @State private var alertMessage = ""
     @State private var showAlert = false
     @State private var recorder = AudioRecorder()
+    @State private var editor = MarkdownEditorController()
 
     init(existing: Note?) {
         existingId = existing?.id
@@ -79,11 +80,9 @@ struct NoteEditorView: View {
                             Text("此刻在想什么？支持 Markdown 与 #标签")
                                 .foregroundStyle(.tertiary)
                                 .padding(.top, 8)
-                                .padding(.leading, 5)
+                                .allowsHitTesting(false)
                         }
-                        TextEditor(text: $content)
-                            .scrollContentBackground(.hidden)
-                            .frame(minHeight: 220)
+                        MarkdownEditor(text: $content, fontSize: 17, controller: editor)
                     }
 
                     if !insertableTags.isEmpty {
@@ -153,26 +152,6 @@ struct NoteEditorView: View {
                     }
 
                     HStack(spacing: 12) {
-                        PhotosPicker(selection: $pickedItems, maxSelectionCount: 9, matching: .images) {
-                            Label("添加图片", systemImage: "photo.on.rectangle.angled")
-                                .font(.subheadline)
-                        }
-                        Button {
-                            openCamera()
-                        } label: {
-                            Label("拍照", systemImage: "camera")
-                                .font(.subheadline)
-                        }
-                        Button {
-                            startRecording()
-                        } label: {
-                            Label("录音", systemImage: "mic")
-                                .font(.subheadline)
-                        }
-                        .disabled(recorder.isRecording)
-                        if isLoadingImages {
-                            ProgressView()
-                        }
                         Spacer(minLength: 0)
                         Text("\(content.count) 字")
                             .font(.caption)
@@ -190,6 +169,18 @@ struct NoteEditorView: View {
                         },
                         onFinish: {
                             finishRecording()
+                        }
+                    )
+                } else {
+                    EditorToolbar(
+                        controller: editor,
+                        pickedItems: $pickedItems,
+                        isLoadingImages: isLoadingImages,
+                        onCamera: {
+                            openCamera()
+                        },
+                        onRecord: {
+                            startRecording()
                         }
                     )
                 }
@@ -281,6 +272,7 @@ struct NoteEditorView: View {
     private func startRecording() {
         guard !recorder.isRecording else { return }
         AudioPlayback.shared.stop()
+        editor.dismissKeyboard()
         Task { @MainActor in
             let granted = await AudioRecorder.requestPermission()
             guard granted else {

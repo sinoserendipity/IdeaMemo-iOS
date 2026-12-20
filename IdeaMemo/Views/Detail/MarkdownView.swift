@@ -61,6 +61,19 @@ struct MarkdownView: View {
                     .textSelection(.enabled)
             }
 
+        case .checkbox(let checked, let content):
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: checked ? "checkmark.square.fill" : "square")
+                    .font(.body)
+                    .foregroundStyle(checked ? Theme.accent : Color.secondary)
+                Text(inline(content))
+                    .font(.body)
+                    .foregroundStyle(checked ? Color.secondary : Color.primary)
+                    .strikethrough(checked, color: .secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+            }
+
         case .ordered(let marker, let content):
             HStack(alignment: .top, spacing: 8) {
                 Text(marker)
