@@ -122,7 +122,7 @@ struct SettingsView: View {
                          : "当前设备尚未录入\(BiometricAuth.biometryName)，请先在系统「设置」中录入后再开启。")
                 }
 
-                Section("数据") {
+                Section {
                     NavigationLink {
                         WebDAVSyncView()
                     } label: {
@@ -153,6 +153,10 @@ struct SettingsView: View {
                     } label: {
                         Label("导入（备份 / Markdown / TXT / HTML-ZIP）", systemImage: "square.and.arrow.down")
                     }
+                } header: {
+                    Text("数据")
+                } footer: {
+                    Text("导入支持一次选择多个文件：JSON 备份、HTML-ZIP 完整备份、Markdown、TXT，以及含多篇笔记的 TXT / Markdown 压缩包。")
                 }
 
                 Section("工具") {
@@ -217,7 +221,8 @@ struct SettingsView: View {
             }
             .fileImporter(
                 isPresented: $showImporter,
-                allowedContentTypes: [.json, .plainText, .text, markdownType, .zip, .html]
+                allowedContentTypes: [.json, .plainText, .text, markdownType, .zip, .html],
+                allowsMultipleSelection: true
             ) { result in
                 handleImport(result)
             }
@@ -330,60 +335,66 @@ struct SettingsView: View {
 
     // MARK: - Import
 
-    private func handleImport(_ result: Result<URL, Error>) {
+    /// Handles one or more selected files (JSON backup / HTML-ZIP / standalone HTML / Markdown / TXT),
+    /// merging every import and reporting partial failures in a single alert.
+    private func handleImport(_ result: Result<[URL], Error>) {
         switch result {
         case .failure(let error):
             showMessage(Lf("导入失败：%@", error.localizedDescription))
-        case .success(let url):
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer {
-                if scoped {
-                    url.stopAccessingSecurityScopedResource()
+        case .success(let urls):
+            guard !urls.isEmpty else { return }
+            var total = 0
+            var failures: [String] = []
+            for url in urls {
+                let outcome = importSingleFile(url)
+                total += outcome.count
+                if let error = outcome.error {
+                    failures.append("\(url.lastPathComponent)：\(error)")
                 }
             }
-            do {
-                let data = try Data(contentsOf: url)
-                let name = url.lastPathComponent
-                let lower = name.lowercased()
-                if lower.hasSuffix(".json") {
-                    let count = store.importBackup(data: data)
-                    if count > 0 {
-                        showMessage(Lf("已从备份导入 %lld 条笔记", count))
-                    } else {
-                        showMessage(store.lastError ?? "没有可导入的笔记")
-                    }
-                } else if lower.hasSuffix(".zip") {
-                    let count = store.importZipBackup(data)
-                    if count > 0 {
-                        showMessage(Lf("已从压缩包导入 %lld 条笔记", count))
-                    } else {
-                        showMessage(store.lastError ?? "压缩包中没有可导入的笔记")
-                    }
-                } else if lower.hasSuffix(".html") || lower.hasSuffix(".htm") {
-                    let html = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
-                    let baseDir = url.deletingLastPathComponent()
-                    let count = store.importHTMLBackupText(html) { src in
-                        let relative = HTMLBackup.normalizeRelativePath(src, relativeTo: "")
-                        guard !relative.isEmpty else { return nil }
-                        return try? Data(contentsOf: baseDir.appendingPathComponent(relative))
-                    }
-                    if count > 0 {
-                        showMessage(Lf("已从 HTML 导入 %lld 条笔记", count))
-                    } else {
-                        showMessage(store.lastError ?? "HTML 中没有可导入的笔记")
-                    }
-                } else {
-                    let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
-                    let count = store.importPlainText(text, fileName: name)
-                    if count > 0 {
-                        showMessage(Lf("已导入 %lld 条笔记", count))
-                    } else {
-                        showMessage("没有解析到笔记内容")
-                    }
-                }
-            } catch {
-                showMessage(Lf("读取文件失败：%@", error.localizedDescription))
+            if failures.isEmpty {
+                showMessage(Lf("已导入 %lld 条笔记", total))
+            } else if total > 0 {
+                showMessage(Lf("已导入 %lld 条笔记，%lld 个文件导入失败：%@", total, failures.count, failures[0]))
+            } else {
+                showMessage(Lf("导入失败：%@", failures[0]))
             }
+        }
+    }
+
+    private func importSingleFile(_ url: URL) -> (count: Int, error: String?) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer {
+            if scoped {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+        do {
+            let data = try Data(contentsOf: url)
+            let name = url.lastPathComponent
+            let lower = name.lowercased()
+            if lower.hasSuffix(".json") {
+                let count = store.importBackup(data: data)
+                return (count, count > 0 ? nil : (store.lastError ?? L("没有可导入的笔记")))
+            } else if lower.hasSuffix(".zip") {
+                let count = store.importZipBackup(data)
+                return (count, count > 0 ? nil : (store.lastError ?? L("压缩包中没有可导入的笔记")))
+            } else if lower.hasSuffix(".html") || lower.hasSuffix(".htm") {
+                let html = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+                let baseDir = url.deletingLastPathComponent()
+                let count = store.importHTMLBackupText(html) { src in
+                    let relative = HTMLBackup.normalizeRelativePath(src, relativeTo: "")
+                    guard !relative.isEmpty else { return nil }
+                    return try? Data(contentsOf: baseDir.appendingPathComponent(relative))
+                }
+                return (count, count > 0 ? nil : (store.lastError ?? L("HTML 中没有可导入的笔记")))
+            } else {
+                let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+                let count = store.importPlainText(text, fileName: name)
+                return (count, count > 0 ? nil : L("没有解析到笔记内容"))
+            }
+        } catch {
+            return (0, Lf("读取文件失败：%@", error.localizedDescription))
         }
     }
 

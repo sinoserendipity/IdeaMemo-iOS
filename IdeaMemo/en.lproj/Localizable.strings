@@ -115,6 +115,7 @@
 "完成" = "Done";
 "密码 / 应用密码" = "Password / App Password";
 "导入失败：%@" = "Import failed: %@";
+"导入支持一次选择多个文件：JSON 备份、HTML-ZIP 完整备份、Markdown、TXT，以及含多篇笔记的 TXT / Markdown 压缩包。" = "Import accepts multiple files at once: JSON backup, HTML-ZIP full backup, Markdown, TXT, and TXT / Markdown ZIP archives containing multiple notes.";
 "导入（备份 / Markdown / TXT / HTML-ZIP）" = "Import (Backup / Markdown / TXT / HTML-ZIP)";
 "导出 Markdown" = "Export Markdown";
 "导出 TXT（ZIP，含图片）" = "Export TXT (ZIP, with images)";
@@ -138,6 +139,7 @@
 "已复制到剪贴板" = "Copied to clipboard";
 "已安全保存在本机" = "Saved securely on this device";
 "已导入 %lld 条笔记" = "Imported %lld notes";
+"已导入 %lld 条笔记，%lld 个文件导入失败：%@" = "Imported %lld notes, %lld files failed: %@";
 "已导出" = "Exported";
 "已总结 %lld 条笔记" = "Summary of %lld notes";
 "已添加批注" = "Comment added";
